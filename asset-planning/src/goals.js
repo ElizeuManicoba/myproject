@@ -11,11 +11,13 @@ const Goals = (function (E) {
 
   /* Cada meta é calculada em termos reais (R$ de hoje): o aporte é reajustado pela inflação e o retorno é o real.
      fvSaved = valor já reservado projetado até a data; need = o que falta; pmt = aporte mensal real que fecha o valor.
-     Os recursos livres (superávit − aporte da aposentadoria) são distribuídos por prioridade e, dentro dela, por data. */
+     Os recursos livres (superávit − aporte da aposentadoria) são distribuídos por prioridade e, dentro dela, por data.
+     Parte do aporte da aposentadoria redirecionada a uma meta (s.redirects) financia primeiro essa meta. */
   function analyze(s, fl, bs, now, an) {
     now = now || new Date();
     const cfg = s.goalsCfg || { realReturn: 3 };
     const inflM = Math.pow(1 + (s.rates.inflation || 0) / 100, 1 / 12);
+    const redirOf = (id) => (s.redirects || []).reduce((t, r) => t + (r.goalId === id && r.monthly > 0 ? r.monthly : 0), 0);
     const rows = s.goals.map(function (g) {
       const amount = Math.max(0, num(g.amount)), saved = Math.max(0, num(g.saved));
       const rate = g.rate == null ? num(cfg.realReturn) : num(g.rate);
@@ -29,29 +31,33 @@ const Goals = (function (E) {
         id: g.id, label: g.label || "Meta sem nome", kind: g.kind, priority: g.priority, amount: amount, year: g.year, months: n, valid: valid, overdue: overdue,
         saved: saved, rate: rate, i: i, fvSaved: fvSaved, need: need, pmt: pmt,
         future: valid && n > 0 ? amount * Math.pow(inflM, n) : amount,
-        fundedPct: amount > 0 ? Math.min(1, fvSaved / amount) : 0, alloc: 0, reachPct: 0, status: valid ? "pendente" : "sem_dados"
+        fundedPct: amount > 0 ? Math.min(1, fvSaved / amount) : 0, alloc: 0, reachPct: 0, status: valid ? "pendente" : "sem_dados",
+        redirect: redirOf(g.id), viaRedirect: 0
       };
     });
     const ranked = rows.filter((r) => r.valid).sort((a, b) => (PRIO_RANK[a.priority] - PRIO_RANK[b.priority]) || (a.months - b.months) || (a.id - b.id));
     const executed = num(s.cashflow.executed);
     const surplus = fl ? num(fl.surplus) : 0;
-    const available = Math.max(0, surplus - executed);
-    let left = available, required = 0;
+    const redirected = rows.reduce((t, r) => t + r.redirect, 0);
+    let left = Math.max(0, surplus - executed), required = 0, earmarked = 0;
     ranked.forEach(function (r) {
       required += r.pmt;
       if (r.need <= 0) { r.status = "financiada"; r.reachPct = 1; return; }
       if (r.overdue) { r.status = "vencida"; r.reachPct = r.fundedPct; return; }
-      const a = Math.min(r.pmt, left); r.alloc = a; left -= a;
-      r.reachPct = Math.min(1, (r.fvSaved + a * annuityFV(r.months, r.i)) / r.amount);
-      r.status = a >= r.pmt - 0.5 ? "no_caminho" : a > 0 ? "parcial" : "sem_recursos";
+      const ear = Math.min(r.redirect, r.pmt); earmarked += ear; r.viaRedirect = ear;
+      const a = Math.min(r.pmt - ear, left); r.alloc = ear + a; left -= a;
+      r.reachPct = Math.min(1, (r.fvSaved + Math.max(r.alloc, r.redirect) * annuityFV(r.months, r.i)) / r.amount);
+      r.status = r.alloc >= r.pmt - 0.5 ? "no_caminho" : r.alloc > 0 ? "parcial" : "sem_recursos";
     });
+    const available = Math.max(0, surplus - executed) + earmarked;
     const pool = bs ? num(bs.byPurpose.objetivos) : 0;
     const totalSaved = rows.reduce((t, r) => t + r.saved, 0);
     const totals = {
       amount: ranked.reduce((t, r) => t + r.amount, 0), saved: totalSaved, required: required, available: available, executed: executed, surplus: surplus,
       gap: Math.max(0, required - available), slack: Math.max(0, available - required),
       pool: pool, savedMismatch: bs && totalSaved > pool + 1 ? totalSaved - pool : 0,
-      retirementExtra: an && isFinite(an.consume.X) ? an.consume.X : null
+      retirementExtra: an && isFinite(an.consume.X) ? an.consume.X : null,
+      redirected: redirected, retirement: Math.max(0, executed - redirected)
     };
     return { rows: rows, ranked: ranked, totals: totals };
   }

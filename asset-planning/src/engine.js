@@ -28,7 +28,7 @@ const Engine = (function () {
 
   function defaultState() {
     return {
-      meta: { version: 6 },
+      meta: { version: 7 },
       client: { name: "" },
       profile: { currentAge: 45, retireAge: 65, horizonAge: 100 },
       assets: { illiquid: 1000000, liquid: 1000000, illiquidRealGrowth: 0, debts: 40000 },
@@ -98,6 +98,7 @@ const Engine = (function () {
       risk: { tolerance: "", drawdown: 20, notes: "" },
       ips: { status: "rascunho", acceptedOn: "", acceptedVersion: 0, reviewMonths: 12, coverageMin: 90, reserveMonths: null, drawdownTrigger: 20, spendCut: 10, events: "Mudança de emprego ou de renda; nascimento ou saída de dependente; herança, venda ou compra relevante de bens; separação ou falecimento; mudança relevante na legislação tributária.", profileDate: "", investmentPolicy: "", notes: "" },
       commitments: [],
+      redirects: [],
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },
       succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null },
       versions: [],
@@ -123,7 +124,9 @@ const Engine = (function () {
     phaseRows: { ageFrom: 75, pct: 100, health: 0, label: "" },
     taxRows: { label: "", kind: "tributavel", value: 0, gainPct: 50, regime: "regressivo", years: 10, monthly: 0 },
     goals: { label: "", kind: "outro", amount: 0, year: 0, priority: "importante", saved: 0, rate: null },
-    commitments: { text: "", kind: "outro", value: 0, freq: "mensal", due: "", owner: "cliente", include: true, source: "" }
+    commitments: { text: "", kind: "outro", value: 0, freq: "mensal", due: "", owner: "cliente", include: true, source: "", review: "" },
+    // parte do aporte da aposentadoria destinada a uma meta: `months` meses a partir de hoje, ou até a aposentadoria se after = "fora"
+    redirects: { goalId: 0, goalLabel: "", monthly: 0, months: 0, after: "aposentadoria", owner: "cliente", review: "", decidedOn: "", words: "" }
   };
   const QUALITY = ["confirmada", "declarada", "estimada", "pendente"];
   const ENUMS = {
@@ -136,12 +139,13 @@ const Engine = (function () {
     "actions.status": ["nao_iniciada", "em_curso", "bloqueada", "concluida"], "memos.frame": ["planejamento", "valores_mobiliarios"],
     "taxRows.kind": ["pgbl", "vgbl", "tributavel", "isento"], "taxRows.regime": ["regressivo", "progressivo"],
     "commitments.kind": ["aporte", "reserva", "divida", "meta", "protecao", "sucessao", "tributario", "dados", "comportamento", "outro"], "commitments.freq": ["mensal", "anual", "unico", "na"], "commitments.owner": ["cliente", "planejador", "especialista"],
+    "redirects.after": ["aposentadoria", "fora"], "redirects.owner": ["cliente", "planejador", "especialista"],
     "goals.kind": ["educacao", "imovel", "veiculo", "viagem", "familia", "negocio", "saude", "outro"], "goals.priority": ["essencial", "importante", "desejo"]
   };
   const STRATEGIES = ["avalanche", "bola", "fluxo"];
   const MC_DISTS = ["normal", "tstudent"], MC_SCEN = ["atual", "consumir"], REGIMES = ["comunhao_parcial", "comunhao_universal", "separacao", "participacao"];
   const MAX_VERSIONS = 12;
-  const MAXLEN = { text: 300, source: 60, participants: 300, purpose: 600, events: 600, investmentPolicy: 2000, notes: 1000, problem: 2000, evidence: 2000, alternatives: 2000, chosen: 2000, assumptions: 2000, risks: 2000, inaction: 1000, scope: 1000, fee: 500, conflicts: 1000, dep: 300, cost: 200, next: 400, title: 160 };
+  const MAXLEN = { words: 1000, goalLabel: 160, text: 300, source: 60, participants: 300, purpose: 600, events: 600, investmentPolicy: 2000, notes: 1000, problem: 2000, evidence: 2000, alternatives: 2000, chosen: 2000, assumptions: 2000, risks: 2000, inaction: 1000, scope: 1000, fee: 500, conflicts: 1000, dep: 300, cost: 200, next: 400, title: 160 };
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   function coerce(def, src, key) {
@@ -210,8 +214,13 @@ const Engine = (function () {
     out.succ.heirs = Math.min(30, Math.max(0, Math.round(out.succ.heirs)));
     out.succ.carry = Math.max(0, out.succ.carry);
     if (!(raw && raw.protect)) Object.assign(out.protect, { deps: 0, supportYears: 10, survivorIncome: 0, needPct: 75, pension: 0, finalFixed: 0, estatePct: 0, transitionMonths: 6, existingLife: 0, disabPension: 0, careMonthly: 0, existingDisab: 0, usePct: 0 }); // estado antigo: não injeta números de exemplo
+    out.commitments.forEach(function (c) { if (c.review && !DATE_RE.test(c.review)) c.review = ""; });
+    out.redirects.forEach(function (r) {
+      ["review", "decidedOn"].forEach(function (k) { if (r[k] && !DATE_RE.test(r[k])) r[k] = ""; });
+      r.monthly = Math.max(0, r.monthly); r.months = Math.min(1200, Math.max(0, Math.round(r.months) || 0)); r.goalId = Math.max(0, Math.round(r.goalId) || 0);
+    });
     out.versions = sanitizeVersions(raw && raw.versions);
-    out.meta.version = 6;
+    out.meta.version = 7;
     return out;
   }
 
@@ -274,6 +283,8 @@ const Engine = (function () {
       m.phaseRows.forEach(function (row, i) { if (row.ageFrom < p.retireAge) w.push("Fase #" + (i + 1) + ": começa antes da aposentadoria e vale a partir da idade de aposentar."); if (row.pct > 150) w.push("Fase #" + (i + 1) + ": gasto acima de 150% do desejado, confirme."); });
     }
     if (m.retTax && m.retTax.on && !m.taxRows.length && m.retTax.manual == null) w.push("Tributação do resgate ativada sem estrutura informada: nenhum IR foi aplicado. Cadastre onde está o capital (PGBL, VGBL, tributável, isento) ou informe uma alíquota efetiva.");
+    const redTot = (m.redirects || []).reduce(function (t, r) { return t + (r.monthly > 0 ? r.monthly : 0); }, 0);
+    if (redTot > Math.max(0, c.executed) + 0.5) w.push("O aporte redirecionado para metas supera o aporte mensal: a carteira da aposentadoria passaria a ser sacada antes de aposentar.");
     m.extraMonthly.forEach(function (row, i) { if (!(row.ageTo > row.ageFrom)) w.push("Aporte/retirada mensal #" + (i + 1) + ": a idade final deve ser maior que a inicial (linha ignorada)."); });
     m.extraAnnual.forEach(function (row, i) { if (row.age < p.currentAge && !(row.ageTo > p.currentAge)) w.push("Evento anual #" + (i + 1) + ": ocorre antes da idade atual e é ignorado."); });
     return { errors: e, warnings: w };
@@ -300,10 +311,12 @@ const Engine = (function () {
     const phaseAt = function (age) { let pct = 100, health = 0; for (const r of phRows) if (age + 1e-9 >= r.ageFrom) { pct = r.pct; health = r.health; } return { pct: pct, health: health }; };
     const tau = Math.min(0.6, Math.max(0, m.retTax && m.retTax.on && taxProvider ? Number(taxProvider(m)) || 0 : 0));
     const base = new Float64Array(N), xf = new Float64Array(N), sf = new Float64Array(N), rM = new Float64Array(N);
+    const redir = (m.redirects || []).filter(function (r) { return r.monthly > 0 && (r.after === "fora" || r.months > 0); });
     for (let t = 0; t < N; t++) {
       const acc = t < n1;
       const unit = esc ? 1 : 1 / infl[t + 1];
       let f = acc ? m.cashflow.executed : 0;
+      if (acc) for (const r of redir) if (r.after === "fora" || t < r.months) f -= r.monthly; // parte do aporte vai para uma meta
       for (const row of m.extraMonthly) {
         if (row.ageTo > row.ageFrom && t >= idx(row.ageFrom) && t < idx(row.ageTo)) f += row.value;
       }

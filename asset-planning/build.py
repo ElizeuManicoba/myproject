@@ -18,7 +18,7 @@ def wr(p, s, base=here):
     full = os.path.join(base, p); os.makedirs(os.path.dirname(full), exist_ok=True)
     open(full, 'w', encoding='utf-8').write(s)
 
-MODULES = ['engine.js', 'irpf.js', 'planning.js', 'goals.js', 'debt.js', 'protection.js', 'succession.js', 'versions.js', 'synthesis.js', 'app.js']
+MODULES = ['engine.js', 'irpf.js', 'planning.js', 'goals.js', 'debt.js', 'protection.js', 'succession.js', 'versions.js', 'tradeoff.js', 'synthesis.js', 'app.js']
 MODULES = [m for m in MODULES if os.path.exists(os.path.join(src, m))]
 css, body = rd('style.css'), rd('body.html')
 js = "\n".join(rd(m) for m in MODULES)
