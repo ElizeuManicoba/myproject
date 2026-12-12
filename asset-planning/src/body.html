@@ -492,6 +492,7 @@
         <h3>Cadastro de metas</h3>
         <div class="card-hint">Valor em R$ de hoje; o ano vale a partir de 1º de janeiro. “Já reservado” é o que existe hoje separado para a meta (o balanço do Diagnóstico deve ter o mesmo valor com a finalidade “Outros objetivos”).</div>
         <div id="goalRows"></div>
+        <div id="goalDecisionBox" class="no-pdf"></div><div class="toast" id="objToast" aria-live="polite"></div>
         <div class="card-actions no-pdf"><button class="btn-add" id="addGoal" type="button">+ Meta</button></div>
         <div class="frow no-pdf"><div class="fl">Retorno real esperado para metas<small>% a.a. acima da inflação. Prazos curtos pedem hipótese conservadora; cada meta pode ter a própria.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="goalsCfg.realReturn" data-pct="1"></div></div>
       </div>
@@ -722,10 +723,11 @@
       <div class="form-card">
         <div id="tradeDecision"></div>
         <div id="tradeForm">
+          <div class="frow" id="tradeLeftRow" hidden><div class="fl">Aportes restantes até o vencimento<small id="tradeLeftHint"></small></div><div class="fi"><input type="number" id="tradeLeft" min="1" max="1200" step="1" inputmode="numeric"></div></div>
           <div class="frow"><div class="fl">Responsável</div><div class="fi"><select id="tradeOwner"><option value="cliente">Cliente</option><option value="planejador">Planejador</option><option value="especialista">Especialista externo</option></select></div></div>
           <div class="frow"><div class="fl">Revisar a decisão em<small>Data em que planejador e cliente conferem se o combinado está acontecendo.</small></div><div class="fi"><input type="date" id="tradeReview"></div></div>
-          <div class="frow"><div class="fl">Como o cliente explica a escolha<small>Nas palavras dele. Vai para o memorando de decisão e para o IPS.</small></div><div class="fi" style="width:380px"><textarea id="tradeClientWords" rows="3" maxlength="1000"></textarea></div></div>
-          <div class="card-actions"><button class="btn-add" id="tradeUseSentence" type="button">Começar pela frase pronta</button></div>
+          <div class="frow" id="tradeWordsRow"><div class="fl">Como o cliente explica a escolha<small>Nas palavras dele. Vai para o memorando de decisão e para o IPS.</small></div><div class="fi" style="width:380px"><textarea id="tradeClientWords" rows="3" maxlength="1000"></textarea></div></div>
+          <div class="card-actions" id="tradeSentenceRow"><button class="btn-add" id="tradeUseSentence" type="button">Começar pela frase pronta</button></div>
         </div>
         <div class="card-actions" style="padding-top:10px"><span id="tradeButtons"></span><span class="toast" id="tradeToast"></span></div>
       </div>

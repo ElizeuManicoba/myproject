@@ -888,3 +888,12 @@
   .pdf-mode .ts-sc.sel{ box-shadow:none; border-width:2px; }
   .pdf-mode .flow-note.pulse{ animation:none; }
   .pdf-mode .ts-scale{ display:none; }
+  .dc-box{ margin:14px 0 6px; padding:14px 16px; border:1px solid var(--status-warning); border-radius:var(--radius-m); background:var(--status-warning-wash); }
+  .dc-box h4{ margin:0 0 6px; font-size:14px; }
+  .dc-box p{ margin:0 0 10px; font-size:12.5px; color:var(--ink-secondary); line-height:1.5; }
+  .dc-opts{ display:grid; gap:8px; }
+  .dc-opt{ display:flex; gap:10px; align-items:flex-start; padding:9px 11px; background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius-s); cursor:pointer; }
+  .dc-opt input{ width:auto; margin-top:3px; accent-color:var(--brand); }
+  .dc-opt b{ font-size:13px; } .dc-opt small{ display:block; font-size:12px; color:var(--ink-muted); margin-top:2px; }
+  .dc-opt select{ width:auto; margin-left:8px; padding:3px 6px; font-size:12.5px; }
+  [hidden]{ display:none !important; }

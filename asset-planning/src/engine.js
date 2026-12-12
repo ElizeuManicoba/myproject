@@ -126,7 +126,8 @@ const Engine = (function () {
     goals: { label: "", kind: "outro", amount: 0, year: 0, priority: "importante", saved: 0, rate: null },
     commitments: { text: "", kind: "outro", value: 0, freq: "mensal", due: "", owner: "cliente", include: true, source: "", review: "" },
     // parte do aporte da aposentadoria destinada a uma meta: `months` meses a partir de hoje, ou até a aposentadoria se after = "fora"
-    redirects: { goalId: 0, goalLabel: "", monthly: 0, months: 0, after: "aposentadoria", owner: "cliente", review: "", decidedOn: "", words: "" }
+    // endsOn = vencimento acordado (1º dia do mês seguinte ao último aporte); goalId 0 = valor mantido fora da aposentadoria (orçamento)
+    redirects: { goalId: 0, goalLabel: "", monthly: 0, months: 0, after: "aposentadoria", owner: "cliente", review: "", decidedOn: "", endsOn: "", reviewedOn: "", words: "" }
   };
   const QUALITY = ["confirmada", "declarada", "estimada", "pendente"];
   const ENUMS = {
@@ -136,7 +137,7 @@ const Engine = (function () {
     "flow.kind": ["receita", "despesa"], "flow.freq": ["mensal", "trimestral", "semestral", "anual"],
     "flow.nature": ["recorrente", "sazonal", "extraordinaria"], "flow.control": ["contratual", "essencial", "discricionaria"],
     "actions.priority": ["critica", "alta", "media", "baixa"], "actions.owner": ["cliente", "planejador", "especialista"],
-    "actions.status": ["nao_iniciada", "em_curso", "bloqueada", "concluida"], "memos.frame": ["planejamento", "valores_mobiliarios"],
+    "actions.status": ["nao_iniciada", "em_curso", "bloqueada", "concluida", "cancelada"], "memos.frame": ["planejamento", "valores_mobiliarios"],
     "taxRows.kind": ["pgbl", "vgbl", "tributavel", "isento"], "taxRows.regime": ["regressivo", "progressivo"],
     "commitments.kind": ["aporte", "reserva", "divida", "meta", "protecao", "sucessao", "tributario", "dados", "comportamento", "outro"], "commitments.freq": ["mensal", "anual", "unico", "na"], "commitments.owner": ["cliente", "planejador", "especialista"],
     "redirects.after": ["aposentadoria", "fora"], "redirects.owner": ["cliente", "planejador", "especialista"],
@@ -216,8 +217,9 @@ const Engine = (function () {
     if (!(raw && raw.protect)) Object.assign(out.protect, { deps: 0, supportYears: 10, survivorIncome: 0, needPct: 75, pension: 0, finalFixed: 0, estatePct: 0, transitionMonths: 6, existingLife: 0, disabPension: 0, careMonthly: 0, existingDisab: 0, usePct: 0 }); // estado antigo: não injeta números de exemplo
     out.commitments.forEach(function (c) { if (c.review && !DATE_RE.test(c.review)) c.review = ""; });
     out.redirects.forEach(function (r) {
-      ["review", "decidedOn"].forEach(function (k) { if (r[k] && !DATE_RE.test(r[k])) r[k] = ""; });
+      ["review", "decidedOn", "endsOn", "reviewedOn"].forEach(function (k) { if (r[k] && !DATE_RE.test(r[k])) r[k] = ""; });
       r.monthly = Math.max(0, r.monthly); r.months = Math.min(1200, Math.max(0, Math.round(r.months) || 0)); r.goalId = Math.max(0, Math.round(r.goalId) || 0);
+      if (!r.endsOn && r.decidedOn && r.months > 0) r.endsOn = monthStartISO(new Date(+r.decidedOn.slice(0, 4), +r.decidedOn.slice(5, 7) - 1 + r.months, 1));
     });
     out.versions = sanitizeVersions(raw && raw.versions);
     out.meta.version = 7;
@@ -284,10 +286,36 @@ const Engine = (function () {
     }
     if (m.retTax && m.retTax.on && !m.taxRows.length && m.retTax.manual == null) w.push("Tributação do resgate ativada sem estrutura informada: nenhum IR foi aplicado. Cadastre onde está o capital (PGBL, VGBL, tributável, isento) ou informe uma alíquota efetiva.");
     const redTot = (m.redirects || []).reduce(function (t, r) { return t + (r.monthly > 0 ? r.monthly : 0); }, 0);
+    if ((m.redirects || []).some(function (r) { return r.goalId > 0 && r.monthly > 0 && !(m.goals || []).some(function (g) { return g.id === r.goalId; }); })) w.push("Há uma decisão de redirecionamento para uma meta que não existe mais: escolha o destino do valor em Objetivos.");
     if (redTot > Math.max(0, c.executed) + 0.5) w.push("O aporte redirecionado para metas supera o aporte mensal: a carteira da aposentadoria passaria a ser sacada antes de aposentar.");
     m.extraMonthly.forEach(function (row, i) { if (!(row.ageTo > row.ageFrom)) w.push("Aporte/retirada mensal #" + (i + 1) + ": a idade final deve ser maior que a inicial (linha ignorada)."); });
     m.extraAnnual.forEach(function (row, i) { if (row.age < p.currentAge && !(row.ageTo > p.currentAge)) w.push("Evento anual #" + (i + 1) + ": ocorre antes da idade atual e é ignorado."); });
     return { errors: e, warnings: w };
+  }
+
+  /* ---------- relógio e redirecionamento de aporte para metas ----------
+     O motor começa no mês corrente (t = 0). Uma decisão vale até o vencimento acordado (endsOn): na revisão, o prazo restante
+     é o número de meses entre o mês corrente e o vencimento. Sem vencimento gravado (exploração), vale `months` a partir de agora. */
+  let clock = function () { return new Date(); };
+  function setClock(fn) { clock = typeof fn === "function" ? fn : function () { return new Date(); }; }
+  const nowOf = (opts) => (opts && opts.now instanceof Date ? opts.now : clock());
+  const pad2 = (x) => (x < 10 ? "0" : "") + x;
+  const monthStartISO = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-01";
+  function monthsLeft(r, now) {
+    now = now || clock();
+    if (r.endsOn && DATE_RE.test(r.endsOn)) return Math.max(0, (Number(r.endsOn.slice(0, 4)) - now.getFullYear()) * 12 + (Number(r.endsOn.slice(5, 7)) - 1 - now.getMonth()));
+    return Math.max(0, Math.round(r.months) || 0);
+  }
+  /* Quanto sai da aposentadoria a cada mês, em R$ de hoje, por causa de uma decisão: o mesmo valor que a meta recebe enquanto ela
+     não vence. Aporte reajustado: constante. Aporte fixo em R$ nominais: o valor nominal é o mesmo e perde poder de compra mês a mês.
+     goal[t] = parte que entra na meta (até o vencimento); out[t] = parte que sai da aposentadoria (até a aposentadoria, se "fora"). */
+  function redirectFlows(m, r, opts) {
+    const p = m.profile, rt = ratesOf(m), n1 = Math.max(0, Math.round((p.retireAge - p.currentAge) * 12));
+    const iM = annualToMonthly(rt.iAcc), esc = !!m.cashflow.escalate, left = Math.min(n1, monthsLeft(r, nowOf(opts)));
+    const end = r.after === "fora" ? n1 : left, out = new Float64Array(n1), goal = new Float64Array(n1);
+    if (!(r.monthly > 0)) return { out: out, goal: goal, left: left, end: end };
+    for (let t = 0; t < end; t++) { out[t] = r.monthly * (esc ? 1 : Math.pow(1 + iM, -(t + 1))); if (t < left && r.goalId > 0) goal[t] = out[t]; }
+    return { out: out, goal: goal, left: left, end: end };
   }
 
   /* ---------- tributação do resgate: o módulo fiscal informa a alíquota efetiva ---------- */
@@ -311,12 +339,11 @@ const Engine = (function () {
     const phaseAt = function (age) { let pct = 100, health = 0; for (const r of phRows) if (age + 1e-9 >= r.ageFrom) { pct = r.pct; health = r.health; } return { pct: pct, health: health }; };
     const tau = Math.min(0.6, Math.max(0, m.retTax && m.retTax.on && taxProvider ? Number(taxProvider(m)) || 0 : 0));
     const base = new Float64Array(N), xf = new Float64Array(N), sf = new Float64Array(N), rM = new Float64Array(N);
-    const redir = (m.redirects || []).filter(function (r) { return r.monthly > 0 && (r.after === "fora" || r.months > 0); });
+    const redOut = (m.redirects || []).map(function (r) { return redirectFlows(m, r, opts).out; });
     for (let t = 0; t < N; t++) {
       const acc = t < n1;
       const unit = esc ? 1 : 1 / infl[t + 1];
       let f = acc ? m.cashflow.executed : 0;
-      if (acc) for (const r of redir) if (r.after === "fora" || t < r.months) f -= r.monthly; // parte do aporte vai para uma meta
       for (const row of m.extraMonthly) {
         if (row.ageTo > row.ageFrom && t >= idx(row.ageFrom) && t < idx(row.ageTo)) f += row.value;
       }
@@ -327,6 +354,7 @@ const Engine = (function () {
         } else if (t === t0) f += row.value;
       }
       base[t] = f * unit;
+      for (const o of redOut) if (t < o.length) base[t] -= o[t];   // parte do aporte vai para uma meta (R$ de hoje)
       for (const row of m.retIncome) if (t >= idx(row.ageFrom)) base[t] += row.value;
       xf[t] = acc ? unit : 0;
       sf[t] = acc ? 0 : unit;
@@ -587,7 +615,7 @@ const Engine = (function () {
     });
   }
 
-  return { setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
+  return { setClock, monthsLeft, redirectFlows, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 /* ENGINE:END */

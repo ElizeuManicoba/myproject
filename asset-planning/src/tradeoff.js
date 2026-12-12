@@ -17,8 +17,10 @@ const Tradeoff = (function (E, G) {
     now = now || new Date();
     const n1 = accMonths(s);
     return G.analyze(s, null, null, now, null).rows.filter((r) => r.valid && !r.overdue && r.months > 0).map(function (r) {
-      const k = Math.min(r.months, n1);                                         // o aporte só existe até a aposentadoria
-      const fvf = G.annuityFV(k, r.i) * Math.pow(1 + r.i, r.months - k);       // R$ 1/mês por k meses, levado até a data da meta
+      const k = Math.min(r.months, n1);                                         // o aporte só existe até a aposentadoria: k aportes
+      // R$ 1/mês por k meses, nos mesmos fluxos que sairiam da aposentadoria (reajustados ou fixos em R$ nominais), levado até a data da meta
+      const f = E.redirectFlows(s, { goalId: r.id, monthly: 1, months: k, after: "aposentadoria" }, { now: now });
+      let fvf = 0; for (let t = 0; t < k; t++) fvf += f.goal[t] * Math.pow(1 + r.i, r.months - t - 1);
       return {
         id: r.id, label: r.label, kind: r.kind, priority: r.priority, amount: r.amount, year: r.year, months: r.months, redirectMonths: k,
         rate: r.rate, i: r.i, saved: r.saved, fvSaved: r.fvSaved, need: r.need, fvf: fvf, pmt: r.need > 0 && fvf > 0 ? r.need / fvf : 0,
@@ -27,8 +29,8 @@ const Tradeoff = (function (E, G) {
     });
   }
 
-  function scenario(s) {
-    const an = E.analyze(s, 0);
+  function scenario(s, now) {
+    const an = E.analyze(s, 0, { now: now });
     return { reserve: an.reserveNow, income: an.consume.maxSpend, coverage: an.consume.coverage, X: an.consume.X, preserveIncome: an.preserve.maxSpend, desired: an.D };
   }
   const withRedirect = (base, goal, monthly, after) => {
@@ -53,12 +55,13 @@ const Tradeoff = (function (E, G) {
     const after = opts.after === "fora" ? "fora" : "aposentadoria";
     const n1 = accMonths(s), k = goal.redirectMonths;
 
-    const none = scenario(base), during = scenario(withRedirect(base, goal, monthly, "aposentadoria")), keep = scenario(withRedirect(base, goal, monthly, "fora"));
-    const chosen = after === "fora" ? keep : during, vigente = scenario(s);
+    const none = scenario(base, now), during = scenario(withRedirect(base, goal, monthly, "aposentadoria"), now), keep = scenario(withRedirect(base, goal, monthly, "fora"), now);
+    const chosen = after === "fora" ? keep : during, vigente = scenario(s, now);
     const plusOne = clone(base); plusOne.cashflow.executed += 1;
-    const perReal = scenario(plusOne).reserve - none.reserve;                  // reserva aos 65 por R$ 1/mês a mais até a aposentadoria
+    const perReal = scenario(plusOne, now).reserve - none.reserve;             // reserva aos 65 por R$ 1/mês a mais até a aposentadoria
     const funded = goal.fvSaved + monthly * goal.fvf;
     const adopted = (s.redirects || []).find((r) => r.goalId === goal.id) || null;
+    const flows = E.redirectFlows(s, { goalId: goal.id, monthly: monthly, months: k, after: after }, { now: now });
     return {
       ok: true, goal: goal, goals: goals, monthly: monthly, maxMonthly: maxMonthly, after: after, executed: executed, otherRedirects: other,
       months: k, monthsAfter: Math.max(0, n1 - k), n1: n1,
@@ -67,13 +70,14 @@ const Tradeoff = (function (E, G) {
       scenarios: { none: none, during: during, keep: keep }, chosen: chosen, vigente: vigente,
       delta: chosen.income - vigente.income, deltaFromNone: chosen.income - none.income,
       compensate: perReal > 0 ? Math.max(0, (none.reserve - chosen.reserve) / perReal) : null,
-      adopted: adopted, memory: memory(s, base, goal, monthly)
+      adopted: adopted, adoptedLeft: adopted ? Math.min(n1, E.monthsLeft(adopted, now)) : null,
+      flows: { out: Array.from(flows.out), goal: Array.from(flows.goal) }, memory: memory(s, base, goal, monthly, now)
     };
   }
 
   /* Memória de cálculo independente do motor: soma explícita dos aportes e renda pela fórmula da anuidade.
      Só vale quando o plano é "simples" (sem fases, renda complementar, IR no resgate, fluxos extras e com aporte reajustado). */
-  function memory(s, base, goal, monthly) {
+  function memory(s, base, goal, monthly, now) {
     const rt = E.ratesOf(s), p = s.profile;
     const rA = E.annualToMonthly(rt.rrAcc), rP = E.annualToMonthly(rt.rrPost);
     const n1 = accMonths(s), nR = Math.max(0, Math.round((p.horizonAge - p.retireAge) * 12)), L = Math.max(0, num(s.cashflow.minLegacy));
@@ -87,13 +91,13 @@ const Tradeoff = (function (E, G) {
     const annuity = rP === 0 ? nR : (1 - Math.pow(1 + rP, -nR)) / rP;           // valor presente de R$ 1/mês por nR meses
     const legacyPV = L * Math.pow(1 + rP, -nR);
     const executed = Math.max(0, num(s.cashflow.executed));
+    const iM = E.annualToMonthly(rt.iAcc), esc = !!s.cashflow.escalate;
     const calc = function (extra) {
-      const reds = base.redirects.concat(extra ? [extra] : []);
-      let contribFV = 0, first = null;
+      const outs = base.redirects.concat(extra ? [extra] : []).map((r) => E.redirectFlows(s, r, { now: now }).out);
+      let contribFV = 0;
       for (let t = 0; t < n1; t++) {
-        let c = executed;
-        reds.forEach((r) => { if (r.monthly > 0 && (r.after === "fora" || t < r.months)) c -= r.monthly; });
-        if (first === null) first = c;
+        let c = executed * (esc ? 1 : Math.pow(1 + iM, -(t + 1)));               // aporte do mês em R$ de hoje
+        outs.forEach((o) => { c -= o[t]; });
         contribFV += c * Math.pow(1 + rA, n1 - t - 1);                          // aporte no fim do mês t+1
       }
       const growth = s.assets.liquid * grow, reserve = growth + contribFV;
@@ -104,7 +108,7 @@ const Tradeoff = (function (E, G) {
       simple: reasons.length === 0, reasons: reasons,
       rrAcc: rt.rrAcc, rrPost: rt.rrPost, rA: rA, rP: rP, n1: n1, nR: nR, grow: grow, annuity: annuity, legacy: L, legacyPV: legacyPV,
       liquid: s.assets.liquid, executed: executed, nominal: s.rates.nominal, inflation: s.rates.inflation, differentiate: s.rates.differentiate,
-      goalRate: goal.rate, goalI: goal.i, goalMonths: goal.months, goalAF: G.annuityFV(goal.redirectMonths, goal.i), fvf: goal.fvf, fvSaved: goal.fvSaved, saved: goal.saved,
+      goalRate: goal.rate, goalI: goal.i, goalMonths: goal.months, goalAF: G.annuityFV(goal.redirectMonths, goal.i), fvf: goal.fvf, escalate: esc, fvSaved: goal.fvSaved, saved: goal.saved,
       none: calc(null), during: calc(mk("aposentadoria")), keep: calc(mk("fora"))
     };
   }
@@ -123,15 +127,18 @@ const Tradeoff = (function (E, G) {
     return t;
   }
 
-  // Texto do compromisso/ação a partir de uma decisão gravada (s.redirects).
+  const endLabelOf = (iso) => (iso && /^\d{4}-\d{2}/.test(iso) ? monthYear(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, 1)) : "");
+  // Texto do compromisso/ação a partir de uma decisão gravada (s.redirects). goalId 0 = valor mantido fora, no orçamento da família.
   function commitmentText(r, executed) {
-    const rest = brl(Math.max(0, executed - r.monthly));
-    return "Destinar " + brl(r.monthly) + "/mês do aporte da aposentadoria à meta “" + (r.goalLabel || "meta") + "” por " + r.months + " meses" +
+    const rest = brl(Math.max(0, executed - r.monthly)), end = endLabelOf(r.endsOn);
+    if (!(r.goalId > 0)) return "Manter " + brl(r.monthly) + "/mês do aporte fora da aposentadoria, no orçamento da família, até a aposentadoria; a aposentadoria segue com " + rest + "/mês";
+    return "Destinar " + brl(r.monthly) + "/mês do aporte da aposentadoria à meta “" + (r.goalLabel || "meta") + "” por " + r.months + " meses" + (end ? ", até " + end : "") +
       (r.after === "fora" ? "; depois, a aposentadoria segue recebendo " + rest + "/mês até a aposentadoria e esse valor fica fora do plano de aposentadoria"
         : "; depois, o valor volta para a aposentadoria (" + brl(executed) + "/mês no total)");
   }
+  const sourceOf = (r) => (r.goalId > 0 ? "redirect:" + r.goalId : "redirect-budget:" + r.id);
 
-  return { eligible, evaluate, sentence, commitmentText, monthYear, accMonths };
+  return { eligible, evaluate, sentence, commitmentText, sourceOf, endLabelOf, monthYear, accMonths };
 })(
   typeof Engine !== "undefined" ? Engine : require("./engine.js"),
   typeof Goals !== "undefined" ? Goals : require("./goals.js")

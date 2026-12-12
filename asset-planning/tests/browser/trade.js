@@ -10,8 +10,11 @@ const FIXED = new Date(2026, 11, 11, 10, 0, 0).getTime();  // 11/12/2026: a facu
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   let dialogs = 0; page.on('dialog', d => { dialogs++; d.dismiss(); });
-  await page.addInitScript((t) => { const R = Date; class D extends R { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } } window.Date = D; }, FIXED);
-  await page.goto('file://' + path.join(__dirname, '..', '..', 'dist', 'asset-planning.local.html')); await page.waitForTimeout(900);
+  await page.addInitScript((t) => { const m = /[?&]now=(\d+)/.exec(location.search); const v = m ? Number(m[1]) : t; const R = Date; class D extends R { constructor(...a) { if (a.length) super(...a); else super(v); } static now() { return v; } } window.Date = D; }, FIXED);
+  // A data simulada vem da URL (?now=…), não do localStorage: ler o localStorage dentro de um init script faz o Chromium,
+  // em parte das execuções, abrir a página recarregada com o armazenamento de file:// vazio (reproduzido numa página em branco).
+  const URL0 = 'file://' + path.join(__dirname, '..', '..', 'dist', 'asset-planning.local.html');
+  await page.goto(URL0); await page.waitForTimeout(900);
   const txt = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\u00a0/g, ' '));
   const st = () => page.evaluate(() => JSON.parse((localStorage.getItem('asset-planning-v2') || 'null').replace(/\u00a0/g, ' ')));
   const num = (s) => Number(String(s).replace(/[^\d,-]/g, '').replace(',', '.'));
@@ -71,7 +74,7 @@ const FIXED = new Date(2026, 11, 11, 10, 0, 0).getTime();  // 11/12/2026: a facu
   const c1 = s1.commitments.find((c) => c.source === 'redirect:1');
   ok('compromisso do IPS: valor mensal, prazo, responsável, destino e data de revisão', !!c1 && c1.include && Math.abs(c1.value - 1825.37) < 0.01 && c1.due === '2032-01-01' && c1.review === '2027-06-30' && c1.text.includes('volta para a aposentadoria'));
   ok('a tela mostra a decisão vigente e marca o caminho escolhido', (await txt('#tradeDecision')).includes('Decisão vigente desde 11/12/2026') && (await page.$$eval('#tradeCompare .tag', (e) => e.map((x) => x.closest('.ts-sc').querySelector('h4').innerText).join())) === 'Só durante a meta' && (await txt('#tcDelta')).includes('Igual ao plano vigente'));
-  ok('mesma escolha: botão de atualizar desabilitado', await page.$eval('#tradeAdopt', (b) => b.disabled));
+  ok('com decisão vigente não há “adotar”: só revisão (prazo, responsável, revisão) e desfazer', !(await page.$('#tradeAdopt')) && !!(await page.$('#tradeSaveReview')) && await page.isVisible('#tradeLeftRow') && !(await page.isVisible('#tradeWordsRow')));
 
   // o plano inteiro passa a considerar a decisão
   await go(page, 'apos', 600);
@@ -98,23 +101,112 @@ const FIXED = new Date(2026, 11, 11, 10, 0, 0).getTime();  // 11/12/2026: a facu
   await page.fill('#backupImport', JSON.stringify(bj)); await page.click('#btnImport'); await page.waitForTimeout(600);
   ok('restaurar o backup traz a decisão de volta', (await st()).redirects.length === 1 && (await st()).commitments.some((c) => c.source === 'redirect:1'));
 
-  // atualizar e desfazer
+  // ---------- caso 2: revisão anual (prazo restante até o vencimento acordado) ----------
   await go(page, 'trade', 600);
   ok('a meta com decisão leva a marca de decisão vigente', (await txt('#tradeGoals')).includes('decisão vigente'));
-  await page.click('input[name="tradeAfter"][value="fora"] + span'); await page.waitForTimeout(500);
-  ok('mudar o destino habilita “Atualizar a decisão” e compara com o plano vigente', !(await page.$eval('#tradeAdopt', (b) => b.disabled)) && (await txt('#tcDelta')).includes('R$ 2.491'));
-  await armedClick('#tradeAdopt');
-  const s2 = await st();
-  ok('atualizar substitui a decisão, a ação, o memorando e o compromisso (sem duplicar)', s2.redirects.length === 1 && s2.redirects[0].after === 'fora' && s2.actions.filter((a) => a.source === 'redirect:1').length === 1 && s2.commitments.filter((c) => c.source === 'redirect:1').length === 1 && s2.memos.filter((m) => m.title.includes('Faculdade')).length === 1 && s2.commitments.find((c) => c.source === 'redirect:1').text.includes('fora do plano'));
+  ok('caso 2 · no dia da decisão: 61 de 61 aportes restantes, vencimento jan/2032', (await txt('#tradeDecision')).includes('Prazo restante: 61 de 61 aportes') && (await txt('#tradeDecision')).includes('até jan/2032') && (await page.inputValue('#tradeLeft')) === '61');
+  await page.goto(URL0 + '?now=' + new Date(2027, 11, 11, 10).getTime()); await page.waitForTimeout(900); await go(page, 'trade', 700);
+  ok('caso 2 · um ano depois (11/12/2027): 49 de 61 aportes restantes, mesmo vencimento', (await txt('#tradeDecision')).includes('Prazo restante: 49 de 61 aportes') && (await txt('#tradeDecision')).includes('até jan/2032') && (await page.inputValue('#tradeLeft')) === '49', (await txt('#tradeDecision')).slice(0, 160) + ' / ' + (await page.inputValue('#tradeLeft')));
+  // conferido à parte: 1.825,37 × ((1,03^(1/12))^12 − 1) / (1,03^(1/12) − 1) = 1.825,37 × 12,164119 = R$ 22.204,02
+  ok('caso 2 · a revisão lembra o que já deveria estar reservado (12 aportes ≈ R$ 22.204)', (await txt('#tradeDecision')).includes('12 aportes já deveriam ter ido para a meta: cerca de R$ 22.204'), (await txt('#tradeDecision')).slice(0, 400));
+  ok('caso 2 · o simulador mostra os mesmos 49 meses', (await txt('#tradeGoals')).includes('49 meses') && (await txt('#flowDur1')) === '49 meses');
+  await go(page, 'obj', 500);
+  ok('caso 2 · Objetivos mostra 49 de 61 aportes restantes', (await txt('#goalFunding')).includes('49 de 61 aportes restantes') && (await txt('#goalResult')).includes('R$ 1.825/mês × 49 aportes'));
+  await go(page, 'trade', 600);
+  await page.selectOption('#tradeOwner', 'planejador'); await page.fill('#tradeReview', '2028-12-11'); await page.click('#tradeSaveReview'); await page.waitForTimeout(700);
+  let s2 = await st(), r2 = s2.redirects[0];
+  ok('caso 2 · revisão grava só responsável e data; valor, destino, total e vencimento ficam', r2.owner === 'planejador' && r2.review === '2028-12-11' && r2.reviewedOn === '2027-12-11' && r2.endsOn === '2032-01-01' && r2.months === 61 && Math.abs(r2.monthly - 1825.37) < 0.01 && r2.after === 'aposentadoria', JSON.stringify(r2));
+  const vrev = s2.versions.find((v) => v.name === 'Antes da revisão de 11/12/2027: Faculdade dos filhos');
+  ok('caso 2 · o registro original fica em Versões', !!vrev && vrev.state.redirects[0].owner === 'cliente' && vrev.state.redirects[0].review === '2027-06-30');
+  const a2 = s2.actions.find((a) => a.source === 'redirect:1'), c2 = s2.commitments.find((c) => c.source === 'redirect:1'), m2 = s2.memos.find((m) => m.actionId === a2.id);
+  ok('caso 2 · ação, memorando e compromisso acompanham a revisão', a2.owner === 'planejador' && a2.evidence.includes('Revisão de 11/12/2027') && c2.owner === 'planejador' && c2.review === '2028-12-11' && m2.review === '11/12/2028');
+  await page.fill('#tradeLeft', '55'); await page.click('#tradeSaveReview'); await page.waitForTimeout(700);
+  s2 = await st(); r2 = s2.redirects[0];
+  ok('caso 2 · revisar o prazo: 55 aportes restantes → vencimento jul/2032 e 67 no total', r2.endsOn === '2032-07-01' && r2.months === 67 && s2.commitments.find((c) => c.source === 'redirect:1').due === '2032-07-01' && s2.actions.find((a) => a.source === 'redirect:1').due === '2032-07-01' && (await txt('#tradeDecision')).includes('Prazo restante: 55 de 67 aportes'));
+  await page.fill('#tradeLeft', '999'); await page.click('#tradeSaveReview'); await page.waitForTimeout(400);
+  ok('caso 2 · prazo além da aposentadoria é recusado', (await txt('#tradeToast')).includes('Informe de 1 a 240') && (await st()).redirects[0].endsOn === '2032-07-01');
+  ok('caso 2 · a revisão não mexe no valor nem no destino, mesmo com outros valores explorados', await (async () => { await page.click('input[name="tradeAfter"][value="fora"] + span'); await page.waitForTimeout(400); await page.fill('#tradeLeft', '55'); await page.selectOption('#tradeOwner', 'cliente'); await page.click('#tradeSaveReview'); await page.waitForTimeout(600); const r = (await st()).redirects[0]; return r.after === 'aposentadoria' && Math.abs(r.monthly - 1825.37) < 0.01 && r.owner === 'cliente' && (await txt('#tradeDecision')).includes('desfaça esta decisão'); })());
   await armedClick('#tradeUndo');
   const s3 = await st();
-  ok('desfazer remove a decisão e os registros ligados; as versões ficam', s3.redirects.length === 0 && !s3.actions.some((a) => a.source === 'redirect:1') && !s3.commitments.some((c) => c.source === 'redirect:1') && !s3.memos.some((m) => m.title.includes('Faculdade')) && s3.versions.some((v) => v.name === 'Antes da decisão: Faculdade dos filhos'));
+  ok('desfazer remove a decisão e os registros ligados; o plano com a decisão fica em Versões', s3.redirects.length === 0 && !s3.actions.some((a) => a.source === 'redirect:1') && !s3.commitments.some((c) => c.source === 'redirect:1') && !s3.memos.some((m) => m.title.includes('Financiar “Faculdade')) && s3.versions.some((v) => v.name === 'Antes de desfazer: Faculdade dos filhos') && s3.versions.some((v) => v.name === 'Antes da decisão: Faculdade dos filhos'));
+  await page.goto(URL0); await page.waitForTimeout(900);
+
+  // ---------- caso 4: excluir meta com decisão vigente ----------
+  const adopt = async (goalId) => { await go(page, 'trade', 600); await page.click('#tradeGoals input[value="' + goalId + '"] + span'); await page.waitForTimeout(400); await page.click('#tradeExact'); await page.waitForTimeout(300); await page.click('input[name="tradeAfter"][value="aposentadoria"] + span'); await page.waitForTimeout(300); await armedClick('#tradeAdopt'); };
+  await adopt(1);
+  await go(page, 'obj', 500);
+  await page.click('#goalRows tbody tr:first-child .rm'); await page.waitForTimeout(500);
+  ok('caso 4 · excluir a meta com decisão pede o destino antes (a meta ainda não sai)', (await st()).goals.some((g) => g.id === 1) && (await txt('#goalDecisionBox')).includes('Antes de excluir “Faculdade dos filhos”'));
+  const box = await txt('#goalDecisionBox');
+  ok('caso 4 · três destinos, cada um com a renda projetada', box.includes('Volta para a aposentadoria') && box.includes('R$ 28.959/mês') && box.includes('Passa para outra meta') && box.includes('Fica no orçamento da família') && box.includes('R$ 25.087/mês'));
+  await page.click('#goalDestCancel'); await page.waitForTimeout(300);
+  ok('caso 4 · cancelar mantém a meta e a decisão', (await st()).goals.some((g) => g.id === 1) && (await st()).redirects.length === 1 && !(await txt('#goalDecisionBox')));
+  await page.click('#goalRows tbody tr:first-child .rm'); await page.waitForTimeout(400);
+  await page.click('#goalDecisionBox input[value="meta"]'); await page.waitForTimeout(300);
+  await page.selectOption('#goalDestTarget', '2'); await page.waitForTimeout(300);
+  await armedClick('#goalDestApply');
+  let s4 = await st();
+  ok('caso 4 · outra meta: a faculdade sai e a troca de carro recebe o mesmo valor, nos meses dela', !s4.goals.some((g) => g.id === 1) && s4.redirects.length === 1 && s4.redirects[0].goalId === 2 && Math.abs(s4.redirects[0].monthly - 1825.37) < 0.01 && s4.redirects[0].months === 25);
+  const oldA = s4.actions.find((a) => a.title.includes('Faculdade dos filhos')), oldC = s4.commitments.find((c) => c.text.includes('Faculdade dos filhos'));
+  ok('caso 4 · histórico: ação antiga cancelada e compromisso antigo fora do documento, ambos com o motivo', oldA && oldA.status === 'cancelada' && oldA.next.includes('meta “Faculdade dos filhos” excluída') && oldC && !oldC.include && oldC.text.startsWith('Encerrada em 11/12/2026'));
+  ok('caso 4 · nova ação, novo compromisso e memorando do destino', s4.actions.some((a) => a.source === 'redirect:2' && a.status === 'nao_iniciada') && s4.commitments.some((c) => c.source === 'redirect:2' && c.include) && s4.memos.some((m) => m.title === 'Destino do aporte após excluir “Faculdade dos filhos”' && m.chosen.startsWith('B.')) && s4.versions.some((v) => v.name === 'Antes de excluir a meta: Faculdade dos filhos'));
+  ok('caso 4 · Objetivos mostra a troca de carro financiada pelo aporte', (await txt('#goalResult')).includes('R$ 1.825/mês × 25 aportes') && (await txt('#goalFunding')).includes('“Troca de carro”'));
+  await go(page, 'apos', 500);
+  ok('caso 4 · Aposentadoria cita o novo destino', (await txt('#validationBanner')).includes('Troca de carro') && !(await txt('#validationBanner')).includes('Faculdade'));
+  await go(page, 'plan', 500);
+  ok('caso 4 · Plano de ação mostra a ação cancelada e a nova', (await page.$$eval('#actionRows [data-field="status"]', (e) => e.map((x) => x.value).join())).includes('cancelada') && (await page.$$eval('#actionRows [data-field="title"]', (e) => e.map((x) => x.value).join('|'))).includes('Troca de carro'));
+  await go(page, 'ips', 500);
+  ok('caso 4 · IPS traz só o compromisso vigente (troca de carro)', (await txt('#ipsDoc')).includes('Troca de carro') && !(await txt('#ipsDoc')).includes('“Faculdade dos filhos” por'));
+  // agora a troca de carro vai para o orçamento da família
+  await go(page, 'obj', 500);
+  await page.click('#goalRows tbody tr:first-child .rm'); await page.waitForTimeout(400);
+  await page.click('#goalDecisionBox input[value="fora"]'); await page.waitForTimeout(300);
+  await armedClick('#goalDestApply');
+  s4 = await st();
+  ok('caso 4 · orçamento da família: o valor segue fora da aposentadoria até os 65', !s4.goals.some((g) => g.id === 2) && s4.redirects.length === 1 && s4.redirects[0].goalId === 0 && s4.redirects[0].after === 'fora' && s4.commitments.some((c) => /^redirect-budget:/.test(c.source) && c.include && c.text.includes('orçamento da família')));
+  await go(page, 'apos', 500);
+  ok('caso 4 · Aposentadoria usa a renda do valor fora (R$ 25.087)', (await txt('#validationBanner')).includes('orçamento da família') && (await txt('#strategyCards')).includes('R$ 25.087/mês'));
+  // decisão órfã (meta sumiu por outro caminho): Objetivos pede o destino; “volta para a aposentadoria”
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); s.redirects.push({ id: 77, goalId: 99, goalLabel: 'Meta apagada', monthly: 500, months: 30, after: 'aposentadoria', owner: 'cliente', review: '', decidedOn: '2026-12-11', endsOn: '2029-06-01', reviewedOn: '', words: '' }); localStorage.setItem('asset-planning-v2', JSON.stringify(s)); });
+  await page.reload(); await page.waitForTimeout(900); await go(page, 'obj', 500);
+  ok('caso 4 · decisão sem meta: Objetivos pede o destino', (await txt('#goalDecisionBox')).includes('“Meta apagada” não existe mais'));
+  await armedClick('#goalDestApply');
+  ok('caso 4 · volta para a aposentadoria: a decisão órfã sai do plano', !(await st()).redirects.some((r) => r.goalId === 99) && !(await txt('#goalDecisionBox')));
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); s.redirects = []; localStorage.setItem('asset-planning-v2', JSON.stringify(s)); }); await page.reload(); await page.waitForTimeout(900);
+
+  // ---------- caso 1: meta que vence depois da aposentadoria ----------
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); s.profile.currentAge = 64; s.profile.retireAge = 65; s.redirects = []; s.goals = [{ id: 1, label: 'Reforma', kind: 'outro', amount: 25000, year: 2029, priority: 'essencial', saved: 0, rate: 0 }]; localStorage.setItem('asset-planning-v2', JSON.stringify(s)); });
+  await page.reload(); await page.waitForTimeout(900); await go(page, 'trade', 600);
+  await page.fill('#tradeAmount', '1.000,00'); await page.waitForTimeout(500);
+  ok('caso 1 · simulador: 12 aportes de R$ 1.000 juntam R$ 12.000, 48% da meta', (await txt('#tcGoal')) === 'R$ 12.000' && (await txt('#tcGoalSub')).includes('48%') && (await txt('#flowDur1')) === '12 meses');
+  await page.click('#tradeMemoryBox summary'); await page.waitForTimeout(200);
+  ok('caso 1 · memória explica: 12 aportes até a aposentadoria, meta em 25 meses', (await txt('#tradeMemory')).includes('k = 12 aportes (até a aposentadoria; a meta vence 13 meses depois') && (await txt('#tradeMemory')).includes('n = 25 meses'));
+  await armedClick('#tradeAdopt');
+  ok('caso 1 · simulador depois de adotar: 48%', (await txt('#tcGoalSub')).includes('48%') && (await txt('#tradeDecision')).includes('Prazo restante: 12 de 12 aportes'));
+  await go(page, 'obj', 500);
+  ok('caso 1 · Objetivos depois de adotar: 48% e R$ 1.000/mês × 12 aportes', (await page.$eval('#goalResult tbody tr', (e) => e.innerText)).includes('48%') && (await txt('#goalResult')).includes('R$ 1.000/mês × 12 aportes'));
+
+  // ---------- caso 3: aporte fixo em R$ nominais ----------
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); const d = JSON.parse(JSON.stringify(s)); d.profile.currentAge = 45; d.profile.retireAge = 65; d.cashflow.escalate = false; d.redirects = []; d.goals = [{ id: 1, label: 'Faculdade dos filhos', kind: 'educacao', amount: 120000, year: 2032, priority: 'essencial', saved: 0, rate: null }]; localStorage.setItem('asset-planning-v2', JSON.stringify(d)); });
+  await page.reload(); await page.waitForTimeout(900); await go(page, 'trade', 600);
+  await page.fill('#tradeAmount', '1.825,37'); await page.waitForTimeout(500);
+  ok('caso 3 · com R$ 1.825,37 fixos em R$ nominais a meta junta menos (R$ 105.179) porque cada parcela perde poder de compra', (await txt('#tcGoal')) === 'R$ 105.179' && (await txt('#tcGoalSub')).includes('88%'));
+  await page.click('#tradeExact'); await page.waitForTimeout(500);
+  const ex3 = num(await page.inputValue('#tradeAmount'));
+  ok('caso 3 · o valor que fecha a meta sobe para compensar (R$ 2.082,59) e junta R$ 120.000', Math.abs(ex3 - 2082.59) < 0.01 && (await txt('#tcGoal')) === 'R$ 120.000', ex3);
+  await page.click('#tradeMemoryBox summary'); await page.waitForTimeout(200);
+  ok('caso 3 · a renda é rotulada como fixa em R$ nominais (não R$ de hoje)', (await txt('#tcIncLab')).includes('fixa em R$ nominais'));
+  ok('caso 3 · memória: aportes fixos em R$ nominais e a regra de saída = entrada', (await txt('#tradeMemory')).includes('fixos em R$ nominais') && (await txt('#tradeMemory')).includes('mesmo que entra na meta'));
+  await armedClick('#tradeAdopt');
+  await go(page, 'obj', 500);
+  ok('caso 3 · Objetivos depois de adotar: 100%, no caminho, pelo aporte redirecionado', (await page.$eval('#goalResult tbody tr', (e) => e.innerText)).includes('100%') && (await page.$eval('#goalResult tbody tr', (e) => e.innerText)).includes('No caminho'));
+  await page.evaluate(() => { localStorage.removeItem('asset-planning-v2'); }); await page.reload(); await page.waitForTimeout(900);
 
   // todo o aporte já destinado a outra meta: a tela explica em vez de quebrar
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); s.redirects = [{ id: 90, goalId: 2, goalLabel: 'Troca de carro', monthly: 7000, months: 25, after: 'aposentadoria', owner: 'cliente', review: '', decidedOn: '2026-12-11', words: '' }]; localStorage.setItem('asset-planning-v2', JSON.stringify(s)); });
   await page.reload(); await page.waitForTimeout(900); await go(page, 'trade', 600);
   await page.click('#tradeGoals input[value="1"] + span'); await page.waitForTimeout(500);
-  ok('sem aporte livre para a meta: aviso claro e nenhum erro', (await txt('#tradeCards')).includes('Todo o aporte já está destinado'));
+  ok('sem aporte livre para a meta: aviso claro e nenhum erro', (await txt('#tradeCards')).includes('Todo o aporte já está destinado'), (await txt('#tradeCards')).slice(0, 120) + ' / ' + (await txt('#tradeBanner')));
   await page.click('#tradeGoals input[value="2"] + span'); await page.waitForTimeout(600);
   ok('voltando à meta com a decisão, a tela se recompõe', (await txt('#tcInc')).startsWith('R$'));
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('asset-planning-v2')); s.redirects = []; localStorage.setItem('asset-planning-v2', JSON.stringify(s)); }); await page.reload(); await page.waitForTimeout(900);

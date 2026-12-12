@@ -116,10 +116,10 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     const s = c.s, out = [], ex = s.cashflow.executed, now = c.now;
     const add = (source, text, kind, value, freq, due, owner, include, review) => out.push({ source: source, text: text, kind: kind, value: Math.round(num(value) * 100) / 100, freq: freq, due: due || "", owner: owner || "cliente", include: !!include, review: review || "" });
     const reds = (s.redirects || []).filter((r) => r.monthly > 0), redTot = reds.reduce((t, r) => t + r.monthly, 0);
-    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + (redTot > 0 ? " (" + brl(Math.max(0, ex - redTot)) + " para a aposentadoria e " + brl(redTot) + " para metas, conforme os compromissos de redirecionamento)" : " para a aposentadoria"), "aporte", ex, "mensal", "", "cliente", true);
+    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + (redTot > 0 ? " (" + brl(Math.max(0, ex - redTot)) + " para a aposentadoria e " + brl(redTot) + " redirecionados, conforme os compromissos abaixo)" : " para a aposentadoria"), "aporte", ex, "mensal", "", "cliente", true);
     reds.forEach(function (r) {
       const g = s.goals.find((x) => x.id === r.goalId);
-      add("redirect:" + r.goalId, T.commitmentText(r, ex), "meta", r.monthly, "mensal", g && g.year > 0 ? g.year + "-01-01" : isoPlusMonths(now, r.months), r.owner, true, r.review);
+      add(T.sourceOf(r), T.commitmentText(r, ex), r.goalId > 0 ? "meta" : "aporte", r.monthly, "mensal", r.endsOn || (g && g.year > 0 ? g.year + "-01-01" : r.goalId > 0 ? isoPlusMonths(now, r.months) : ""), r.owner, true, r.review);
     });
     if (c.an && isFinite(c.an.consume.X) && c.an.consume.X > 0.5) {
       add("aporte_apos_extra", "Aporte adicional de " + brl(c.an.consume.X) + "/mês para fechar a lacuna da aposentadoria (alternativas: reduzir o padrão de vida desejado ou adiar a aposentadoria)", "aporte", c.an.consume.X, "mensal", "", "cliente", false);

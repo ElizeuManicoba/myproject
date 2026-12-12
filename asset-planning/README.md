@@ -27,6 +27,14 @@ motor mês a mês. Explorar não muda o plano; "Adotar" grava a decisão (`redir
 plano vigente e cria a ação, o memorando de decisão e o compromisso do IPS (valor, prazo, responsável, destino ao fim da
 meta e data de revisão). Desfazer remove os registros ligados.
 
+Regras do redirecionamento: o valor sai do aporte no fim de cada mês, até o vencimento acordado (`endsOn`) ou, se o
+destino ao fim for "fora", até a aposentadoria; a meta recebe exatamente os mesmos valores, mês a mês e em R$ de hoje
+(aporte reajustado: constante; aporte fixo em R$ nominais: cada parcela perde o mesmo poder de compra nos dois lados).
+Meta que vence depois da aposentadoria recebe só os aportes até a aposentadoria, nas duas telas. Na revisão, o prazo
+restante é contado até o vencimento e só mudam prazo, responsável e data de revisão; antes, uma versão é guardada.
+Excluir uma meta com decisão vigente pede o destino do valor (aposentadoria, outra meta ou orçamento da família): a ação
+e o compromisso antigos ficam encerrados, como histórico.
+
 Versões (fotografias do plano e comparação) é um utilitário fora das etapas. O aceite do IPS guarda uma versão
 automaticamente, para comparar nas revisões.
 
