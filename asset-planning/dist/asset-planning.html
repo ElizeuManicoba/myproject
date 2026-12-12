@@ -3789,6 +3789,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   const money = (v) => (isFinite(v) ? fmtBRL.format(Math.round(v) + 0) : "—");
   const money2 = (v) => (isFinite(v) ? fmtBRL2.format(Math.round(v * 100) / 100 + 0) : "—");
   const pct1 = (v) => fmtNum1.format(v) + "%";
+  const mesesL = (n) => n + (n === 1 ? " mês" : " meses");
   const pct2 = (v) => fmtNum2.format(v) + "%";
   function moneyCompact(v) {
     const a = Math.abs(v);
@@ -4613,19 +4614,19 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     $("objKpis").innerHTML =
       tileHTML("Metas ativas", g.ranked.length, money(T.amount) + " em valor de hoje") +
       tileHTML("Aporte necessário", money(T.required) + "/mês", "para financiar todas as metas") +
-      tileHTML("Livre após a aposentadoria", money(T.available) + "/mês", "superávit " + money(T.surplus) + " − aporte atual " + money(T.executed)) +
+      tileHTML("Livre após a aposentadoria", money(T.available) + "/mês", "superávit " + money(T.surplus) + (T.redirected > 0 ? " − aporte que fica na aposentadoria " + money(T.retirement) : " − aporte atual " + money(T.executed))) +
       (T.gap > 0 ? tileHTML("Falta por mês", money(T.gap), "recursos livres menores que o necessário", "neg") : tileHTML("Folga por mês", money(T.slack), "depois de financiar as metas"));
 
     const order = g.ranked.concat(g.rows.filter((r) => !r.valid));
     const prioL = { essencial: "Essencial", importante: "Importante", desejo: "Desejo" };
     $("goalResult").innerHTML = order.length ?
-      '<div class="sens-wrap" style="margin-top:0"><div class="table-scroll"><table class="sens"><thead><tr><th class="l">Meta</th><th>Prazo</th><th>Valor de hoje¹</th><th>Reservado na data</th><th>Aporte necessário</th><th>Alcança</th><th>Situação</th></tr></thead><tbody>' +
+      '<div class="sens-wrap" style="margin-top:0"><div class="table-scroll"><table class="sens"><thead><tr><th class="l">Meta</th><th>Prazo</th><th>Valor de hoje¹</th><th>Reservado<br>na data</th><th>Aporte<br>necessário</th><th>Alcança</th><th>Situação</th></tr></thead><tbody>' +
       order.map((r) => {
         const st = G_STATUS[r.status] || G_STATUS.pendente, sm = (t) => '<br><small style="color:var(--ink-muted)">' + t + "</small>";
         return '<tr><td class="l" style="min-width:150px"><b>' + esc(r.label) + "</b>" + sm(label(L_GKIND, r.kind) + " · " + prioL[r.priority]) + "</td>" +
-          "<td>" + (r.valid ? r.year + sm(r.overdue ? "vencida" : r.months + " meses") : "—") + "</td>" +
+          "<td>" + (r.valid ? r.year + sm(r.overdue ? "vencida" : mesesL(r.months)) : "—") + "</td>" +
           "<td>" + money(r.amount) + (r.valid ? sm("na data: " + money(r.future)) : "") + "</td><td>" + (r.valid ? money(r.fvSaved) : "—") + "</td>" +
-          "<td>" + (r.valid && r.pmt > 0 ? money(r.pmt) + "/mês" + sm(r.redirect > 0 ? "do aporte da aposentadoria: " + money(r.redirect) + "/mês × " + r.redirectMonths + " aportes" + (r.alloc - r.viaRedirect > 0.5 ? " + " + money(r.alloc - r.viaRedirect) + " livres" : "") : r.alloc > 0 ? "alocado " + money(r.alloc) : "nada alocado") : "—") + "</td>" +
+          "<td>" + (r.valid && r.pmt > 0 ? money(r.pmt) + "/mês" + sm(r.redirect > 0 ? "do aporte da aposentadoria:<br>" + money(r.redirect) + "/mês × " + r.redirectMonths + (r.redirectMonths === 1 ? " aporte" : " aportes") + (r.alloc - r.viaRedirect > 0.5 ? " + " + money(r.alloc - r.viaRedirect) + " livres" : "") : r.alloc > 0 ? "alocado " + money(r.alloc) : "nada alocado") : "—") + "</td>" +
           '<td><div class="cell-bar"><span class="sbar" style="width:' + Math.round(r.reachPct * 40) + 'px;' + (r.reachPct < 1 ? "background:var(--status-warning)" : "background:var(--status-good)") + '"></span>' + Math.round(r.reachPct * 100) + "%</div></td>" +
           '<td><span class="badge ' + st[0] + '">' + st[1] + "</span></td></tr>";
       }).join("") + '</tbody></table></div><div class="ledger-note">¹ “Na data” é o valor corrigido pela inflação das premissas (' + pct1(state.rates.inflation) + " a.a.). Aportes e valores reservados são calculados em termos reais, à taxa real de cada meta. “Alcança” é a fração do valor que os recursos alocados cobrem na data.</div></div>"
@@ -4658,7 +4659,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
       irRow("Aporte necessário para todas as metas", money(T.required)) +
       (T.gap > 0 ? irRow("Falta por mês", money(T.gap), "total bad") : irRow("Folga por mês", money(T.slack), "total good")) + "</div>";
     const notes = [];
-    const cand = g.ranked.find((r) => !r.overdue && r.need > 0 && r.alloc < r.pmt - 0.5);
+    const cand = g.ranked.find((r) => !r.overdue && r.need > 0 && r.alloc < r.pmt - 0.5 && !state.redirects.some((x) => x.goalId === r.id));
     if (an && T.executed - T.redirected > 0.5 && cand) {
       const ev = Tradeoff.evaluate(state, { goalId: cand.id, monthly: Tradeoff.eligible(state, new Date()).find((x) => x.id === cand.id).pmt, after: "aposentadoria" }, new Date());
       if (ev.ok) notes.push("<b>Usar parte do aporte da aposentadoria.</b> Destinar " + money(ev.monthly) + "/mês a “" + esc(cand.label) + "” por " + ev.months + " meses junta " + money(ev.funded) + ". Se o aporte voltar depois, a renda projetada na aposentadoria cai " + money(Math.abs(ev.scenarios.during.income - ev.scenarios.none.income)) + "/mês; se o valor nunca voltar, cai " + money(Math.abs(ev.scenarios.keep.income - ev.scenarios.none.income)) + '/mês. <button class="btn-small" type="button" data-go="trade">Experimentar valores</button>');
@@ -4714,7 +4715,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     const sig = goals.map((g) => g.id + ":" + g.label + ":" + Math.round(g.amount) + ":" + g.months + ":" + (state.redirects.some((r) => r.goalId === g.id) ? 1 : 0)).join("|");
     if (sig !== trade.sig) {
       trade.sig = sig;
-      $("tradeGoals").innerHTML = goals.map((g) => '<label class="ts-goal"><input type="radio" name="tradeGoal" value="' + g.id + '"><span><b>' + esc(g.label) + (state.redirects.some((r) => r.goalId === g.id) ? '<span class="ts-tag">decisão vigente</span>' : "") + "</b><small>" + moneyCompact(g.amount) + " · " + g.months + " meses</small></span></label>").join("");
+      $("tradeGoals").innerHTML = goals.map((g) => '<label class="ts-goal"><input type="radio" name="tradeGoal" value="' + g.id + '"><span><b>' + esc(g.label) + (state.redirects.some((r) => r.goalId === g.id) ? '<span class="ts-tag">decisão vigente</span>' : "") + "</b><small>" + moneyCompact(g.amount) + " · " + mesesL(g.months) + "</small></span></label>").join("");
       $("tradeGoals").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => { trade.goalId = Number(inp.value); trade.monthly = null; renderTrade(); }));
     }
     $("tradeGoals").querySelectorAll("input").forEach((inp) => { inp.checked = Number(inp.value) === trade.goalId; });
@@ -4752,12 +4753,12 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     }
     const seg = (id, val, text) => { const el = $(id); el.style.flexGrow = String(Math.max(0, val)); el.classList.toggle("zero", val <= 0.5); el.querySelector(".lbl").textContent = text; el.title = text; };
     $("flowTitle").innerHTML = "Para onde vai o aporte de <b>" + money(tot) + "</b> por mês" + (ev.otherRedirects > 0 ? " (o que resta depois de outras metas)" : "");
-    $("flowWhen1").textContent = "Hoje até " + g.endLabel; $("flowDur1").textContent = ev.months + " meses";
+    $("flowWhen1").textContent = "Hoje até " + g.endLabel; $("flowDur1").textContent = mesesL(ev.months);
     seg("fsR1", tot - ev.monthly, money(tot - ev.monthly)); seg("fsG1", ev.monthly, money(ev.monthly));
     $("flowBar1").setAttribute("aria-label", "Até " + g.endLabel + ": " + money(tot - ev.monthly) + " para a aposentadoria e " + money(ev.monthly) + " para " + g.label);
     $("flowRow2").hidden = ev.monthsAfter <= 0;
     const back = ev.after === "aposentadoria";
-    $("flowWhen2").textContent = "Depois, até a aposentadoria"; $("flowDur2").textContent = ev.monthsAfter + " meses";
+    $("flowWhen2").textContent = "Depois, até a aposentadoria"; $("flowDur2").textContent = mesesL(ev.monthsAfter);
     seg("fsR2", back ? tot : tot - ev.monthly, money(back ? tot : tot - ev.monthly)); seg("fsO2", back ? 0 : ev.monthly, money(ev.monthly));
     $("flowBar2").setAttribute("aria-label", "Depois de " + g.endLabel + ": " + money(back ? tot : tot - ev.monthly) + " para a aposentadoria" + (back ? "" : " e " + money(ev.monthly) + " fora do plano"));
     const note = $("flowNote"), noteTxt = ev.monthly <= 0.5 ? "Nada sai da aposentadoria." : ev.monthsAfter <= 0 ? "A meta vence depois da aposentadoria: o valor sai do aporte até a aposentadoria." : back ? '<span class="ar">↩</span> Em ' + g.endLabel + ", os " + money(ev.monthly) + " voltam para a aposentadoria." : '<span class="ar">→</span> Depois de ' + g.endLabel + ", os " + money(ev.monthly) + " continuam fora da aposentadoria.";
