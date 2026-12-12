@@ -11,10 +11,29 @@ Tudo roda no navegador; os dados ficam no aparelho (`localStorage`) e saem por b
 | 1 | Abertura | roteiro, cliente, documentos, percepção de risco, profissional e escopo | Quem é o cliente e o que espera? |
 | 2 | Diagnóstico | balanço, fluxo, reserva, indicadores, qualidade dos dados | Qual é a situação de hoje? |
 | 3 | Objetivos | metas de vida | O que o cliente quer realizar e até quando? |
-| 4 | Análises | caixa e dívidas, proteção, aposentadoria, sucessão | Os recursos dão conta? |
+| 4 | Análises | caixa e dívidas, proteção, aposentadoria, meta com o aporte, sucessão | Os recursos dão conta? |
 | 5 | Tributação (opcional) | IRPF mensal, IRPF anual e PGBL, PGBL no longo prazo | Há eficiência tributária a avaliar? |
 | 6 | Síntese e plano | diagnóstico final, plano de ação | O que priorizar e quem faz o quê? |
 | 7 | Compromisso | compromissos, IPS, aceite | O cliente assume estes compromissos? |
+
+### Meta com o aporte (Objetivos × Aposentadoria)
+
+Responde, na mesma tela, à pergunta que atravessa as duas etapas: se parte do aporte da aposentadoria financiar uma meta,
+quanto a família junta, quanto continua indo para a aposentadoria e como muda a renda mensal projetada (R$ de hoje,
+estratégia Consumir a Reserva). O cliente escolhe a meta, experimenta o valor mensal e decide se, ao fim da meta, o valor
+volta para a aposentadoria ou continua fora. Três caminhos ficam lado a lado (sem redirecionar, só durante a meta, até a
+aposentadoria). Premissas e memória de cálculo abrem a um toque: a renda é recalculada por fórmula fechada e conferida com o
+motor mês a mês. Explorar não muda o plano; "Adotar" grava a decisão (`redirects` no estado), guarda antes uma versão do
+plano vigente e cria a ação, o memorando de decisão e o compromisso do IPS (valor, prazo, responsável, destino ao fim da
+meta e data de revisão). Desfazer remove os registros ligados.
+
+Regras do redirecionamento: o valor sai do aporte no fim de cada mês, até o vencimento acordado (`endsOn`) ou, se o
+destino ao fim for "fora", até a aposentadoria; a meta recebe exatamente os mesmos valores, mês a mês e em R$ de hoje
+(aporte reajustado: constante; aporte fixo em R$ nominais: cada parcela perde o mesmo poder de compra nos dois lados).
+Meta que vence depois da aposentadoria recebe só os aportes até a aposentadoria, nas duas telas. Na revisão, o prazo
+restante é contado até o vencimento e só mudam prazo, responsável e data de revisão; antes, uma versão é guardada.
+Excluir uma meta com decisão vigente pede o destino do valor (aposentadoria, outra meta ou orçamento da família): a ação
+e o compromisso antigos ficam encerrados, como histórico.
 
 Versões (fotografias do plano e comparação) é um utilitário fora das etapas. O aceite do IPS guarda uma versão
 automaticamente, para comparar nas revisões.
@@ -33,16 +52,17 @@ texto é sempre do consultor.
     build.py      monta dist/ e ../docs/ a partir de src/
 
 Módulos de cálculo (`engine`, `irpf`, `planning`, `goals`, `debt`, `protection`, `succession`, `versions`,
-`synthesis`) não tocam o DOM e funcionam em Node. Valores em R$ de hoje (poder de compra constante).
+`tradeoff`, `synthesis`) não tocam o DOM e funcionam em Node. Valores em R$ de hoje (poder de compra constante).
 
 ## Build e testes
 
     python3 build.py
-    for t in core planning phase2 mc phase3 synthesis; do node tests/test_$t.js | tail -1; done
+    for t in core planning phase2 mc phase3 synthesis tradeoff; do node tests/test_$t.js | tail -1; done
 
 Testes de navegador (precisam de Playwright e de `src/assets`, que já traz Chart.js, html2pdf e as fontes):
 
     NODE_PATH=$(npm root -g) node tests/browser/flow.js         # etapas, diagnóstico final, IPS e aceite
+    NODE_PATH=$(npm root -g) node tests/browser/trade.js        # meta com o aporte: exploração, adoção, IPS, versões, backup
     NODE_PATH=$(npm root -g) node tests/browser/functional.js   # fases 1 e 2
     NODE_PATH=$(npm root -g) node tests/browser/functional3.js  # fase 3
     NODE_PATH=$(npm root -g) node tests/browser/pages.js        # site do GitHub Pages: CSP, offline, PWA, backup

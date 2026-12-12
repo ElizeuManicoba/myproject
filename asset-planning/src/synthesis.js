@@ -1,7 +1,7 @@
 /* SYNTHESIS:BEGIN — diagnóstico final por área, compromissos sugeridos e modelo do IPS de planejamento. Puro, sem DOM.
    O IPS aqui é uma declaração de política e compromissos de PLANEJAMENTO: objetivos, metas de aporte, reserva, dívidas, regras de revisão
    e responsabilidades. Não contém alocação de ativos nem recomendação de valores mobiliários (isso só cabe a quem tem autorização da CVM). */
-const Synthesis = (function (E, P, G, D, R, S, I) {
+const Synthesis = (function (E, P, G, D, R, S, I, T) {
   "use strict";
 
   const num = (x) => (isFinite(x) ? x : 0);
@@ -114,15 +114,20 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
   function commitments(c, opts) {
     opts = opts || {};
     const s = c.s, out = [], ex = s.cashflow.executed, now = c.now;
-    const add = (source, text, kind, value, freq, due, owner, include) => out.push({ source: source, text: text, kind: kind, value: Math.round(num(value) * 100) / 100, freq: freq, due: due || "", owner: owner || "cliente", include: !!include });
-    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + " para a aposentadoria", "aporte", ex, "mensal", "", "cliente", true);
+    const add = (source, text, kind, value, freq, due, owner, include, review) => out.push({ source: source, text: text, kind: kind, value: Math.round(num(value) * 100) / 100, freq: freq, due: due || "", owner: owner || "cliente", include: !!include, review: review || "" });
+    const reds = (s.redirects || []).filter((r) => r.monthly > 0), redTot = reds.reduce((t, r) => t + r.monthly, 0);
+    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + (redTot > 0 ? " (" + brl(Math.max(0, ex - redTot)) + " para a aposentadoria e " + brl(redTot) + " redirecionados, conforme os compromissos abaixo)" : " para a aposentadoria"), "aporte", ex, "mensal", "", "cliente", true);
+    reds.forEach(function (r) {
+      const g = s.goals.find((x) => x.id === r.goalId);
+      add(T.sourceOf(r), T.commitmentText(r, ex), r.goalId > 0 ? "meta" : "aporte", r.monthly, "mensal", r.endsOn || (g && g.year > 0 ? g.year + "-01-01" : r.goalId > 0 ? isoPlusMonths(now, r.months) : ""), r.owner, true, r.review);
+    });
     if (c.an && isFinite(c.an.consume.X) && c.an.consume.X > 0.5) {
       add("aporte_apos_extra", "Aporte adicional de " + brl(c.an.consume.X) + "/mês para fechar a lacuna da aposentadoria (alternativas: reduzir o padrão de vida desejado ou adiar a aposentadoria)", "aporte", c.an.consume.X, "mensal", "", "cliente", false);
       add("ajuste_apos", "Ajustar o objetivo de aposentadoria: reduzir o padrão de vida, adiar a data ou combinar as duas medidas, conforme decisão da reunião", "aporte", 0, "na", "", "cliente", false);
     }
     if (c.rs.gap > 0.5) add("reserva", "Completar a reserva de contingência (faltam " + brl(c.rs.gap) + ") e mantê-la em ao menos " + num1(s.ips.reserveMonths != null ? s.ips.reserveMonths : c.rs.months) + " meses de despesas essenciais", "reserva", c.rs.gap, "unico", isoPlusMonths(now, 12), "cliente", true);
     c.liabs.filter((l) => l.cet > c.altNet).forEach((l) => add("divida:" + l.id, "Quitar ou renegociar “" + (l.label || "dívida") + "” (CET " + pct(l.cet, 1) + " a.a., saldo de " + brl(l.balance) + ")" + (s.debtPlan.extra > 0 ? " com recurso extra de " + brl(s.debtPlan.extra) + "/mês" : ""), "divida", s.debtPlan.extra, s.debtPlan.extra > 0 ? "mensal" : "na", "", "cliente", true));
-    c.goals.ranked.filter((r) => r.need > 0 && !r.overdue).forEach((r) => add("meta:" + r.id, "Reservar " + brl(r.pmt) + "/mês para “" + r.label + "” até " + r.year + " (" + brl(r.amount) + " em valor de hoje)", "meta", r.pmt, "mensal", r.year + "-01-01", "cliente", r.status === "no_caminho"));
+    c.goals.ranked.filter((r) => r.need > 0 && !r.overdue && !(r.viaRedirect >= r.pmt - 0.5)).forEach((r) => add("meta:" + r.id, "Reservar " + brl(r.pmt) + "/mês para “" + r.label + "” até " + r.year + " (" + brl(r.amount) + " em valor de hoje)", "meta", r.pmt, "mensal", r.year + "-01-01", "cliente", r.status === "no_caminho"));
     if (c.prot.hasDependents && c.prot.death.gap > 0.5) add("protecao", "Decidir sobre a cobertura de proteção da família (lacuna estimada de " + brl(c.prot.death.gap) + " em caso de morte e " + brl(c.prot.disability.gap) + " em caso de invalidez), com profissional habilitado", "protecao", c.prot.death.gap, "unico", isoPlusMonths(now, 6), "cliente", false);
     if (c.succ.gap > 0.5) add("sucessao", "Prever o caixa para o inventário (lacuna estimada de " + brl(c.succ.gap) + "), com orientação jurídica", "sucessao", c.succ.gap, "unico", isoPlusMonths(now, 12), "cliente", false);
     const dk = s.meeting.docs, ticked = Object.keys(DOCS).filter((k) => dk[k]), missing = Object.keys(DOCS).filter((k) => !dk[k]);
@@ -223,7 +228,8 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
   typeof Debt !== "undefined" ? Debt : require("./debt.js"),
   typeof Protection !== "undefined" ? Protection : require("./protection.js"),
   typeof Succession !== "undefined" ? Succession : require("./succession.js"),
-  typeof Irpf !== "undefined" ? Irpf : require("./irpf.js")
+  typeof Irpf !== "undefined" ? Irpf : require("./irpf.js"),
+  typeof Tradeoff !== "undefined" ? Tradeoff : require("./tradeoff.js")
 );
 if (typeof module !== "undefined") module.exports = Synthesis;
 /* SYNTHESIS:END */

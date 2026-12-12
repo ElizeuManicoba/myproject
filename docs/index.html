@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="build-id" content="660de8bbea">
+<meta name="build-id" content="da5ba821fd">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f2f4ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131512" media="(prefers-color-scheme: dark)">
@@ -43,6 +43,7 @@
     <button class="tab" role="tab" data-tab="cx" aria-selected="false">Caixa e dívidas</button>
     <button class="tab" role="tab" data-tab="prot" aria-selected="false">Proteção</button>
     <button class="tab" role="tab" data-tab="apos" aria-selected="true">Aposentadoria</button>
+    <button class="tab" role="tab" data-tab="trade" aria-selected="false">Meta com o aporte</button>
     <button class="tab" role="tab" data-tab="succ" aria-selected="false">Sucessão</button>
   </div>
   <div class="sub-group" data-stage="tax">
@@ -401,6 +402,7 @@
       <section class="block">
         <div class="keep"><div class="eyebrow"><span>Estratégias possíveis</span></div>
         <div class="card-pair" id="strategyCards"></div></div>
+        <div id="aporteChoices"></div>
         <div class="mini-bar-section" id="miniBarSection"></div>
         <div class="sens-wrap" id="sensSection"></div>
       </section>
@@ -460,7 +462,7 @@
           </div>
           <div class="chart-canvas-wrap"><canvas id="mainChart"></canvas></div>
           <div class="manual-legend">
-            <span class="li"><span class="sw fillbox" style="background:var(--status-critical-wash); box-shadow:inset 0 0 0 1px var(--status-critical);"></span>Déficit projetado (sem novos aportes)</span>
+            <span class="li"><span class="sw fillbox" style="background:var(--status-critical-wash); box-shadow:inset 0 0 0 1px var(--status-critical);"></span>Déficit projetado (plano atual, sem aporte adicional)</span>
           </div>
         </div>
       </section>
@@ -475,7 +477,7 @@
               <select id="scenarioPick">
                 <option value="consume">Plano: Consumir Reserva</option>
                 <option value="preserve">Plano: Preservar Reserva</option>
-                <option value="none">Sem novos aportes</option>
+                <option value="none">Plano atual (sem aporte adicional)</option>
               </select>
             </div>
           </div>
@@ -511,6 +513,7 @@
         <h3>Cadastro de metas</h3>
         <div class="card-hint">Valor em R$ de hoje; o ano vale a partir de 1º de janeiro. “Já reservado” é o que existe hoje separado para a meta (o balanço do Diagnóstico deve ter o mesmo valor com a finalidade “Outros objetivos”).</div>
         <div id="goalRows"></div>
+        <div id="goalDecisionBox" class="no-pdf"></div><div class="toast" id="objToast" aria-live="polite"></div>
         <div class="card-actions no-pdf"><button class="btn-add" id="addGoal" type="button">+ Meta</button></div>
         <div class="frow no-pdf"><div class="fl">Retorno real esperado para metas<small>% a.a. acima da inflação. Prazos curtos pedem hipótese conservadora; cada meta pode ter a própria.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="goalsCfg.realReturn" data-pct="1"></div></div>
       </div>
@@ -683,6 +686,72 @@
         <div class="frow"><div class="fl">Para</div><div class="fi" style="width:300px"><select id="verPickB"></select></div></div>
       </div>
       <div id="verCompare"></div></div>
+    </section>
+    <div class="disclaimer-slot"></div>
+  </div>
+</div>
+
+<!-- ======================= META COM O APORTE (OBJETIVOS × APOSENTADORIA) ======================= -->
+<div class="pane pane-scroll" id="pane-trade">
+  <div class="sheet narrow" id="sheetTrade">
+    <div class="masthead">
+      <div><h2>Financiar uma meta com o aporte da aposentadoria</h2><div class="client" data-client-line>—</div></div>
+      <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfTrade" type="button" hidden>Salvar comparação (PDF)</button></div></div>
+    </div>
+    <div id="tradeBanner"></div>
+
+    <section class="trade-stage" id="tradeStage" aria-labelledby="tsQ">
+      <div class="ts-kicker">Experimente sem mudar o plano</div>
+      <h3 class="ts-q" id="tsQ">Se parte do aporte da aposentadoria for para uma meta, o que a família conquista e o que muda na renda futura?</h3>
+      <div class="ts-grid" id="tradeGrid">
+        <div class="ts-controls">
+          <fieldset class="ts-step">
+            <legend><span class="ts-n">1</span>Escolha a meta</legend>
+            <div class="ts-goals" id="tradeGoals" role="radiogroup" aria-label="Meta"></div>
+          </fieldset>
+          <div class="ts-step">
+            <label class="ts-legend" for="tradeRange"><span class="ts-n">2</span>Quanto do aporte vai para a meta, por mês</label>
+            <div class="ts-amount"><output id="tradeAmountOut" for="tradeRange">R$ 0</output><span>por mês</span></div>
+            <input type="range" id="tradeRange" min="0" max="7000" step="25" value="0" aria-describedby="tradeScale">
+            <div class="ts-scale" id="tradeScale"><span>R$ 0</span><span class="ts-mark" id="tradeMark"></span><span id="tradeMax">—</span></div>
+            <div class="ts-amount-row">
+              <div class="prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" id="tradeAmount" aria-label="Valor mensal para a meta" autocomplete="off"></div>
+              <button class="ts-exact" id="tradeExact" type="button">Usar o valor que fecha a meta</button>
+            </div>
+            <div class="ts-live" id="tradeLive" aria-live="polite"></div>
+          </div>
+          <fieldset class="ts-step">
+            <legend><span class="ts-n">3</span>Quando a meta estiver paga, esse valor…</legend>
+            <div class="ts-seg" role="radiogroup" aria-label="Destino do valor ao fim da meta">
+              <label><input type="radio" name="tradeAfter" value="aposentadoria"><span><b>Volta para a aposentadoria</b><small id="tradeAfterA">o aporte volta a ser integral</small></span></label>
+              <label><input type="radio" name="tradeAfter" value="fora"><span><b>Continua fora da aposentadoria</b><small id="tradeAfterB">até a aposentadoria: orçamento ou outra meta</small></span></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="ts-out">
+          <div class="ts-flow" id="tradeFlow"></div>
+          <div class="ts-cards" id="tradeCards"></div>
+        </div>
+      </div>
+      <div class="keep"><div class="ts-sub">Três caminhos com o mesmo valor mensal</div>
+      <div class="ts-compare" id="tradeCompare"></div></div>
+      <div class="ts-words keep" id="tradeWords"></div>
+      <details class="ts-memory" id="tradeMemoryBox"><summary>Premissas e memória de cálculo</summary><div id="tradeMemory"></div></details>
+    </section>
+
+    <section class="block no-pdf" id="tradeDecideBlock">
+      <div class="eyebrow"><span>Registrar a escolha</span></div>
+      <div class="form-card">
+        <div id="tradeDecision"></div>
+        <div id="tradeForm">
+          <div class="frow" id="tradeLeftRow" hidden><div class="fl">Aportes restantes até o vencimento<small id="tradeLeftHint"></small></div><div class="fi"><input type="number" id="tradeLeft" min="1" max="1200" step="1" inputmode="numeric"></div></div>
+          <div class="frow"><div class="fl">Responsável</div><div class="fi"><select id="tradeOwner"><option value="cliente">Cliente</option><option value="planejador">Planejador</option><option value="especialista">Especialista externo</option></select></div></div>
+          <div class="frow"><div class="fl">Revisar a decisão em<small>Data em que planejador e cliente conferem se o combinado está acontecendo.</small></div><div class="fi"><input type="date" id="tradeReview"></div></div>
+          <div class="frow" id="tradeWordsRow"><div class="fl">Como o cliente explica a escolha<small>Nas palavras dele. Vai para o memorando de decisão e para o IPS.</small></div><div class="fi" style="width:380px"><textarea id="tradeClientWords" rows="3" maxlength="1000"></textarea></div></div>
+          <div class="card-actions" id="tradeSentenceRow"><button class="btn-add" id="tradeUseSentence" type="button">Começar pela frase pronta</button></div>
+        </div>
+        <div class="card-actions" style="padding-top:10px"><span id="tradeButtons"></span><span class="toast" id="tradeToast"></span></div>
+      </div>
     </section>
     <div class="disclaimer-slot"></div>
   </div>
