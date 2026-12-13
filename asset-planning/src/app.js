@@ -1744,7 +1744,7 @@
     $("roadmap").innerHTML = '<div class="road">' + STAGES.map((g, i) => {
       const x = byId[g.id], cls = x.done ? " done" : st.next === g.id ? " next" : "";
       const chip = x.done ? '<span class="badge good">Concluída</span>' : st.next === g.id ? '<span class="badge warning">Próxima</span>' : g.optional ? '<span class="badge neutral">Opcional</span>' : "";
-      return '<div class="road-item' + cls + '"><div class="n">' + (x.done ? "✓" : i + 1) + '</div><div><div class="t">' + esc(g.name) + " " + chip + '</div><div class="q">' + esc(g.ask) + '</div></div><button class="btn-small no-pdf" type="button" data-go="' + (stageLast[g.id] || g.panes[0]) + '">' + (x.done ? "Revisar" : "Abrir") + "</button></div>";
+      return '<div class="road-item' + cls + '"><div class="n">' + String(i + 1).padStart(2, "0") + '</div><div><div class="t">' + esc(g.name) + " " + chip + '</div><div class="q">' + esc(g.ask) + '</div></div><button class="btn-small no-pdf" type="button" data-go="' + (stageLast[g.id] || g.panes[0]) + '">' + (x.done ? "Revisar" : "Abrir") + "</button></div>";
     }).join("") + "</div>";
   }
 
