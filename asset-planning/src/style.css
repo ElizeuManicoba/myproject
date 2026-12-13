@@ -993,43 +993,7 @@
   .substrip .tab:hover{ background:var(--surface-2); color:var(--ink); }
   .substrip .tab[aria-selected="true"]{ background:none; color:var(--ink); box-shadow:inset 0 -2px 0 var(--brand); border-radius:0; font-weight:600; }
 
-  /* ---------- computador: menu lateral fixo ---------- */
-  @media (min-width:1180px){
-    body{ display:grid; grid-template-columns:var(--side) minmax(0,1fr); }
-    body > .pane{ grid-column:2; grid-row:1; }
-    .appbar{
-      grid-column:1; grid-row:1; height:100vh; position:sticky; top:0; overflow-y:auto; scrollbar-width:thin;
-      display:flex; flex-direction:column; gap:2px; padding:26px 14px 18px;
-      background:linear-gradient(180deg, #0b1a30 0%, #0d1f3b 100%); border-right:1px solid rgba(227,197,138,.18);
-      --ink:#ffffff; --ink-secondary:rgba(214,223,238,.78); --ink-muted:rgba(190,203,224,.5); --brand:#e3c58a; --hairline:rgba(255,255,255,.10); --focus:#9cc0ff;
-    }
-    .topbar, .stages{ display:contents; }
-    .topbar .grow{ display:none; }
-    .brand{ order:0; padding:0 10px 22px; }
-    .brand .name{ font-size:21px; }
-    .who{ order:1; display:block !important; margin:0 10px 22px; padding:2px 0 2px 12px; border-left:2px solid #b8893c; color:#fff; font:500 15.5px "Fraunces",Georgia,serif; white-space:normal; line-height:1.3; }
-    .who::before{ content:"Cliente"; display:block; font:600 10px "Public Sans",sans-serif; letter-spacing:.2em; text-transform:uppercase; color:rgba(190,203,224,.55); margin-bottom:3px; }
-    .who:empty{ display:none !important; }
-    .stage{ order:10; width:100%; height:auto; padding:9px 10px; border-radius:7px; font-size:14px; gap:12px; justify-content:flex-start; }
-    .stage .num{ width:26px; text-align:left; white-space:nowrap; flex:none; }
-    .stage[data-stage="diag"]{ order:20; } .stage[data-stage="obj"]{ order:30; } .stage[data-stage="ana"]{ order:40; }
-    .stage[data-stage="tax"]{ order:50; } .stage[data-stage="syn"]{ order:60; } .stage[data-stage="ips"]{ order:70; }
-    .stage .lbl{ display:inline !important; }
-    .stage.optional .lbl::after{ content:none; }
-    .stage[data-stage="tax"]::after{ content:"opcional"; display:block !important; position:static; margin-left:auto; background:none; height:auto; font-size:11px; font-weight:400; color:var(--ink-muted); }
-    .substrip{ order:45; height:auto; display:none; flex-direction:column; align-items:stretch; padding:2px 0 8px; margin:0 0 0 20px; background:none; border:0; border-left:1px solid rgba(255,255,255,.12); overflow:visible; }
-    .substrip.on{ display:flex; }
-    .appbar:has(.sub-group[data-stage="tax"].on) .substrip{ order:55; }
-    .appbar:has(.sub-group[data-stage="syn"].on) .substrip{ order:65; }
-    .sub-group.on{ display:flex; flex-direction:column; align-items:stretch; gap:0; }
-    .substrip .tab{ text-align:left; padding:6px 14px; border-radius:0; font-size:13px; font-weight:400; color:rgba(214,223,238,.72); }
-    .substrip .tab:hover{ background:none; color:#fff; }
-    .substrip .tab[aria-selected="true"]{ color:#e3c58a; font-weight:500; box-shadow:inset 2px 0 0 #e3c58a; margin-left:-1px; padding-left:15px; }
-    .stage.util{ order:90; width:auto; align-self:flex-start; margin:auto 0 0 10px; padding:7px 12px; font-size:12.5px; }
-    .theme-btn{ order:91; align-self:flex-start; margin:-34px 0 0 104px; }
-    .pane-scroll, .app-shell, .rail, .canvas{ height:100vh !important; }
-  }
-  @media (min-width:1180px) and (max-width:1440px){ .app-shell{ grid-template-columns:330px 1fr; } }
+  /* (menu lateral do A+B removido: o visual F usa a barra superior em todas as larguras) */
 
   /* ---------- cabeçalho de cada tela: editorial (kicker, título grande, palavra em dourado) ---------- */
   .sheet{ padding:30px 48px 80px; }
@@ -1331,3 +1295,172 @@
   .pdf-mode .stat-tile::before{ background:var(--brand); }
   .pdf-mode .stat-tile .tile-icon{ display:none; }
   .pdf-mode .road-item.next{ background-image:none; }
+
+  /* =====================================================================================
+     DESIGN 5 — "Jornada de vida" (direção F). Barra superior azul-meia-noite em todas as
+     larguras; cada tela abre com um céu do anoitecer (azul → lilás → âmbar) com estrelas,
+     sol no horizonte e as 7 etapas da reunião como marcos de uma estrada em arco; o conteúdo
+     fica em cartões brancos muito arredondados sobre papel marfim. Vem por último de propósito.
+     No PDF, continua valendo o documento claro e editorial.
+     ===================================================================================== */
+  :root{
+    --paper:#f7f3ec; --surface:#ffffff; --surface-2:#f6f1e7;
+    --ink:#0e1a2e; --ink-secondary:#434d61; --ink-muted:#6b7488;
+    --hairline:#ece5d8; --hairline-strong:#d9cfbd;
+    --brand:#b8893c; --brand-ink:#8a6420; --brand-wash:rgba(184,137,60,.10);
+    --gold-f:#e2b765; --gold-f-soft:#f3d9a8; --sky-0:#0b1730;
+    --radius-m:22px; --radius-l:28px;
+    --shadow-card: 0 1px 2px rgba(14,26,46,.04), 0 20px 50px -30px rgba(14,26,46,.42);
+    --shadow-lift: 0 2px 4px rgba(14,26,46,.05), 0 26px 56px -28px rgba(14,26,46,.50);
+    --btn-bg:#0e1a2e; --btn-ink:#ffffff; --btn-hover:#1d3255;
+  }
+  :root[data-theme="dark"]{ --paper:#0a1220; --surface:#111c30; --surface-2:#16233b; --ink:#edf1f7; --ink-secondary:#b4bdcc; --ink-muted:#8590a4; --hairline:#22304a; --hairline-strong:#34445f; --brand:#e2b765; --brand-ink:#f0d39a; --brand-wash:rgba(226,183,101,.12); --btn-bg:#e2b765; --btn-ink:#0a1220; --btn-hover:#ecc77f; --shadow-card:0 1px 2px rgba(0,0,0,.35), 0 20px 46px -26px rgba(0,0,0,.8); --shadow-lift:0 2px 4px rgba(0,0,0,.4), 0 26px 52px -24px rgba(0,0,0,.85); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --paper:#0a1220; --surface:#111c30; --surface-2:#16233b; --ink:#edf1f7; --ink-secondary:#b4bdcc; --ink-muted:#8590a4; --hairline:#22304a; --hairline-strong:#34445f; --brand:#e2b765; --brand-ink:#f0d39a; --brand-wash:rgba(226,183,101,.12); --btn-bg:#e2b765; --btn-ink:#0a1220; --btn-hover:#ecc77f; --shadow-card:0 1px 2px rgba(0,0,0,.35), 0 20px 46px -26px rgba(0,0,0,.8); --shadow-lift:0 2px 4px rgba(0,0,0,.4), 0 26px 52px -24px rgba(0,0,0,.85); } }
+  body{ display:block; background:var(--paper); background-image:none; }
+
+  /* ---------- barra superior: o topo do céu ---------- */
+  .appbar{ position:sticky; top:0; z-index:20; background:var(--sky-0); }
+  .topbar{ height:66px; padding:0 28px; gap:22px; background:var(--sky-0); border-bottom:0; }
+  .brand .mark{ display:none; }
+  .brand .name{ display:block; font:500 21px "Fraunces",Georgia,serif; letter-spacing:-.01em; color:#fff; }
+  .brand .name b{ font-weight:500; color:var(--gold-f); }
+  .stages{ gap:4px; }
+  .stage{ height:36px; padding:0 14px 0 10px; gap:8px; border-radius:999px; font-size:13px; color:rgba(220,228,242,.74); border:1px solid transparent; }
+  .stage:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .stage .num{ font:400 14px "Fraunces",Georgia,serif; color:rgba(220,228,242,.5); }
+  .stage.done .num{ color:var(--gold-f-soft); }
+  .stage[aria-selected="true"]{ background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.22); color:#fff; backdrop-filter:blur(8px); }
+  .stage[aria-selected="true"] .num, .stage.done[aria-selected="true"] .num{ color:var(--gold-f); }
+  .stage.util, .theme-btn{ border-radius:999px; border-color:rgba(255,255,255,.2); background:rgba(255,255,255,.06); }
+  .who{ display:block; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); color:#fff; font-size:12.5px; }
+  .who:empty{ display:none; }
+  .substrip{ height:46px; padding:0 28px; gap:6px; background:var(--sky-0); border:0; border-top:1px solid rgba(255,255,255,.07); }
+  .substrip .tab{ padding:6px 14px; border-radius:999px; font-size:13px; font-weight:500; color:rgba(220,228,242,.72); }
+  .substrip .tab:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .substrip .tab[aria-selected="true"]{ background:rgba(226,183,101,.16); color:var(--gold-f-soft); box-shadow:inset 0 0 0 1px rgba(226,183,101,.45); border-radius:999px; font-weight:600; }
+  @media (min-width:1180px){ .stage .lbl{ display:inline; } }
+  @media (max-width:1500px) and (min-width:1180px){ .who{ display:none; } }
+
+  /* ---------- cabeçalho de cada tela: o céu do anoitecer, de ponta a ponta ---------- */
+  .pane-scroll, .canvas{ container-type:inline-size; }
+  .sheet{ padding-top:0; }
+  body:not(.pdf-mode) .masthead{
+    --ink:#ffffff; --ink-secondary:#d5dbea; --ink-muted:rgba(213,219,234,.72); --brand:var(--gold-f); --brand-ink:var(--gold-f-soft); --brand-wash:rgba(226,183,101,.16); --hairline-strong:rgba(255,255,255,.3);
+    position:relative; overflow:hidden; isolation:isolate;
+    display:flex; flex-direction:column; align-items:center; text-align:center; gap:0;
+    margin:0 calc(50% - 50cqw) 40px; padding:48px max(24px, calc(50cqw - 520px)) 0;
+    border:0; border-radius:0; box-shadow:none; color:#fff;
+    background:linear-gradient(180deg, var(--sky-0) 0%, #1a2f5a 45%, #5a4a6e 78%, #c98f5a 100%);
+  }
+  body:not(.pdf-mode) .masthead::before{   /* o sol no horizonte */
+    content:""; position:absolute; z-index:-1; pointer-events:none; left:50%; right:auto; top:auto; bottom:-330px; width:560px; height:560px; border:0; border-radius:50%; transform:translateX(-50%); box-shadow:none;
+    background:radial-gradient(circle, #ffd99a 0%, rgba(255,190,110,.55) 30%, transparent 65%);
+  }
+  body:not(.pdf-mode) .masthead::after{    /* estrelas */
+    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background-image:radial-gradient(1.2px 1.2px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 32% 8%, #fff7, transparent), radial-gradient(1.4px 1.4px at 68% 14%, #fff9, transparent), radial-gradient(1px 1px at 84% 26%, #fff6, transparent), radial-gradient(1px 1px at 52% 22%, #fff5, transparent), radial-gradient(1.2px 1.2px at 90% 9%, #fff8, transparent), radial-gradient(1px 1px at 6% 34%, #fff6, transparent), radial-gradient(1.1px 1.1px at 41% 30%, #fff5, transparent);
+  }
+  body:not(.pdf-mode) .masthead > div:first-child{ display:flex; flex-direction:column; align-items:center; max-width:920px; }
+  body:not(.pdf-mode) .mh-kicker{ justify-content:center; font-size:12px; letter-spacing:.3em; color:var(--gold-f-soft); margin-bottom:14px; }
+  body:not(.pdf-mode) .mh-kicker::before{ content:none; }
+  body:not(.pdf-mode) .masthead h2{ font:300 clamp(36px, 4.6vw, 60px)/1.05 "Fraunces",Georgia,serif; letter-spacing:-.025em; color:#fff; }
+  body:not(.pdf-mode) .masthead h2 em{ font-style:italic; color:var(--gold-f); }
+  body:not(.pdf-mode) .masthead .client{ margin-top:14px; font-size:16.5px; color:#d5dbea; }
+  body:not(.pdf-mode) .masthead .prepared{ display:block; margin-top:20px; text-align:center; font-size:12.5px; color:rgba(213,219,234,.78); }
+  body:not(.pdf-mode) .masthead .prepared b{ color:#fff; font-weight:600; }
+  body:not(.pdf-mode) .masthead .prepared .actions{ justify-content:center !important; margin-top:14px !important; }
+  body:not(.pdf-mode) .masthead .btn, body:not(.pdf-mode) .masthead .btn.ghost{ background:#fff; color:var(--sky-0); border:0; border-radius:999px; padding:14px 26px; font:600 14px "Public Sans",sans-serif; box-shadow:0 12px 40px -10px rgba(0,0,0,.5); }
+  body:not(.pdf-mode) .masthead .btn:hover{ background:#fff7e8; color:var(--sky-0); transform:translateY(-1px); }
+
+  /* a estrada com as 7 etapas */
+  .jr{ position:relative; align-self:stretch; height:190px; margin:22px calc(-1 * max(24px, calc(50cqw - 520px))) 0; }
+  .jr svg{ position:absolute; left:0; bottom:-10px; width:100%; height:200px; overflow:visible; }
+  .jr-base{ stroke:rgba(255,255,255,.55); stroke-width:2; stroke-dasharray:2 8; vector-effect:non-scaling-stroke; }
+  .jr-done{ stroke:var(--gold-f); stroke-width:3.5; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .jr-ms{ position:absolute; transform:translate(-50%, calc(-100% + 7px)); width:150px; padding:0; border:0; background:none; color:#fff; font:12px/1.35 "Public Sans",sans-serif; text-align:center; cursor:pointer; display:flex; flex-direction:column; align-items:center; margin-top:-10px; }
+  .jr-ms b{ display:block; font:500 15px "Fraunces",Georgia,serif; }
+  .jr-ms .jr-l{ color:rgba(255,255,255,.86); }
+  .jr-ms i{ display:block; width:14px; height:14px; margin-top:7px; border-radius:50%; background:rgba(255,255,255,.55); box-shadow:0 0 0 5px rgba(255,255,255,.14); transition:transform .2s ease; }
+  .jr-ms.done i{ background:#fff; box-shadow:0 0 0 5px rgba(255,255,255,.25); }
+  .jr-ms:hover i{ transform:scale(1.18); }
+  .jr-ms.k i{ background:var(--gold-f); box-shadow:0 0 0 6px rgba(226,183,101,.35), 0 0 30px #ffd99a; }
+  .jr-ms.k b{ color:var(--gold-f-soft); }
+  .jr-ms:focus-visible{ outline:2px solid #fff; outline-offset:4px; border-radius:8px; }
+
+  /* o parágrafo "Como usar" vira o primeiro cartão, pousado sobre o horizonte */
+  body:not(.pdf-mode) .masthead:has(+ .banner.info){ margin-bottom:0; }
+  body:not(.pdf-mode) .masthead + .banner.info{ position:relative; z-index:1; margin:-34px 0 38px; max-width:none; padding:22px 26px; background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius-m); box-shadow:var(--shadow-card); font-size:15px; line-height:1.65; color:var(--ink-secondary); }
+  body:not(.pdf-mode) .masthead + .banner.info > b:first-child{ display:block; margin-bottom:4px; font:600 12px "Public Sans",sans-serif; letter-spacing:.14em; font-variant-caps:all-small-caps; font-size:14px; color:var(--brand-ink); }
+
+  /* ---------- títulos de seção ---------- */
+  .eyebrow{ margin:50px 0 18px; }
+  .eyebrow span{ font:400 26px/1.2 "Fraunces",Georgia,serif; }
+  .eyebrow span::before{ font:600 13px "Public Sans",sans-serif; letter-spacing:.16em; color:var(--brand); align-self:center; }
+  .eyebrow::after{ background:var(--hairline); }
+
+  /* ---------- cartões brancos, bem arredondados, sombra longa e suave ---------- */
+  .form-card, .result-card, .panel, .chart-box, .sens-wrap, .table-panel, .timeline-box, .strategy-card, .ind-card, .note-box, .sum-lines,
+  .area-wrap, .ips-doc, .mini-bar-section, .chart-panel, .sug-box, .top3 .t, .ver-row, .sticky-sum{
+    border:1px solid var(--hairline); border-radius:var(--radius-m); box-shadow:var(--shadow-card);
+  }
+  .form-card{ padding:8px 28px 14px; } .result-card{ padding:10px 28px 20px; }
+  .form-card > h3, .result-card > h3{ font-size:22px; font-weight:400; }
+
+  /* indicadores: como os cartões da maquete (rótulo dourado, número grande e leve) */
+  .kpi-row{ gap:18px; }
+  .sheet.narrow{ max-width:1120px; }
+  .stat-tile, .stat-tile:first-child, .stat-tile + .stat-tile, .stat-tile:nth-child(odd), .stat-tile:nth-child(n+3){ border-radius:var(--radius-m); padding:22px 24px 20px; box-shadow:var(--shadow-card); border:1px solid var(--hairline); }
+  .stat-tile::before{ content:none; }
+  .stat-tile .tile-icon{ display:none; }
+  .stat-tile .tile-head{ padding-right:0; min-height:0; }
+  .stat-tile .label{ font-size:14px; letter-spacing:.12em; font-weight:600; color:#a0782f; }
+  .stat-tile .value{ font:300 clamp(22px, 1.9vw, 31px)/1.1 "Fraunces",Georgia,serif; letter-spacing:-.02em; margin-top:12px; }
+  .stat-tile .sub{ font-size:13.5px; color:var(--ink-muted); line-height:1.55; }
+  :root[data-theme="dark"] .stat-tile .label{ color:var(--brand); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .stat-tile .label{ color:var(--brand); } }
+  .ind-card{ border-radius:var(--radius-m); }
+  .ind-card .iv{ font-weight:300; }
+
+  /* ---------- botões em pílula, campos suaves ---------- */
+  .btn, .btn-small, .btn-danger, .btn-add{ border-radius:999px; }
+  .btn{ padding:12px 22px; }
+  .btn-add{ padding:8px 16px; }
+  input, select, textarea{ border-radius:12px; }
+  .banner{ border-radius:16px; }
+  .disclaimer{ border-radius:var(--radius-m); }
+  .table-scroll{ border-radius:16px; }
+  .road-item{ border-radius:var(--radius-m); }
+  .road-item .n{ font-weight:300; }
+  .rt-row, .erow{ border-radius:14px; }
+
+  /* Aposentadoria: o painel de premissas é uma coluna própria, logo abaixo da barra */
+  .rail{ background:var(--surface); }
+  @media (min-width:921px){ .pane-scroll, .app-shell, .rail, .canvas{ height:calc(100vh - var(--topbar)) !important; } }
+
+  /* ---------- tablet e celular ---------- */
+  @media (max-width:1179px){ .topbar{ padding:0 16px; gap:12px; } .substrip{ padding:0 16px; } }
+  @media (max-width:920px){
+    .topbar{ height:56px; }
+    body:not(.pdf-mode) .masthead{ padding:34px 18px 0; margin-bottom:30px; }
+    body:not(.pdf-mode) .masthead h2{ font-size:34px; }
+    body:not(.pdf-mode) .masthead .client{ font-size:14.5px; }
+    .jr{ height:150px; margin-left:-18px; margin-right:-18px; }
+    .jr-ms{ margin-top:-50px; }
+    .jr-pre{ display:none; }
+    .jr-ms{ width:44px; }
+    .jr-ms:first-of-type .jr-l{ transform:translateX(22%); }
+    .jr-ms:last-of-type .jr-l{ transform:translateX(-24%); }
+    .jr-ms{ font-size:10.5px; }
+    .jr-ms b{ font-size:13px; }
+    .jr-ms .jr-l{ display:none; }
+    .jr-ms.k .jr-l{ display:block; white-space:nowrap; }
+    .kpi-row{ gap:10px; }
+    .stat-tile, .stat-tile:first-child, .stat-tile + .stat-tile, .stat-tile:nth-child(odd), .stat-tile:nth-child(n+3){ padding:16px 14px 14px; }
+    .stat-tile .label{ font-size:12.5px; letter-spacing:.08em; }
+    .stat-tile .value{ font-size:20px; }
+    body:not(.pdf-mode) .masthead + .banner.info{ margin-top:-12px; padding:18px 18px; font-size:14px; }
+    .form-card, .result-card{ padding-left:18px; padding-right:18px; }
+    .eyebrow span{ font-size:22px; }
+  }
+  @media (max-width:640px){ .brand .name{ display:block; font-size:18px; } }
+  @media (max-width:420px){ .brand .name{ display:block; font-size:16px; } }
