@@ -1208,3 +1208,128 @@
   .pdf-mode .road-item.next{ background-image:none; margin:0; }
   .pdf-mode .ind-card:hover, .pdf-mode .road-item:hover{ transform:none; }
   .pdf-mode .stat-tile .label{ font-variant-caps:normal; letter-spacing:.01em; font-size:10.5px; }  /* o gerador de PDF não desenha versalete */
+
+  /* =====================================================================================
+     DESIGN 4 — combinação: estrutura e tipografia do A+B (menu lateral, títulos editoriais,
+     seções numeradas) com a vida do Design 2 (vitrine azul nos cabeçalhos, cartões com relevo,
+     indicadores com ícone e filete dourado, roteiro em cartões). Vem por último de propósito.
+     ===================================================================================== */
+  :root{
+    --radius-m:14px; --radius-l:20px;
+    --shadow-card: 0 1px 2px rgba(16,28,48,.04), 0 8px 22px -12px rgba(16,28,48,.16);
+    --shadow-lift: 0 2px 4px rgba(16,28,48,.05), 0 20px 40px -20px rgba(16,28,48,.30);
+    --glow-1: rgba(214,176,106,.16);
+  }
+  :root[data-theme="dark"]{ --shadow-card: 0 1px 2px rgba(0,0,0,.35), 0 10px 30px -14px rgba(0,0,0,.65); --shadow-lift: 0 2px 4px rgba(0,0,0,.4), 0 22px 44px -18px rgba(0,0,0,.75); --glow-1: rgba(217,178,106,.07); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --shadow-card: 0 1px 2px rgba(0,0,0,.35), 0 10px 30px -14px rgba(0,0,0,.65); --shadow-lift: 0 2px 4px rgba(0,0,0,.4), 0 22px 44px -18px rgba(0,0,0,.75); --glow-1: rgba(217,178,106,.07); } }
+  body{ background-color:var(--paper); background-image:radial-gradient(1100px 520px at 100% -8%, var(--glow-1), transparent 62%); background-attachment:fixed; }
+
+  /* monograma dourado de volta, no menu lateral e na barra do celular */
+  .brand .mark{ display:block; width:34px; height:34px; padding:6px; flex:none; border-radius:10px; background:linear-gradient(145deg, rgba(240,217,166,.22), rgba(217,178,106,.05)); box-shadow:inset 0 0 0 1px rgba(217,178,106,.45), 0 6px 16px -8px rgba(0,0,0,.6); }
+  @media (min-width:1180px){ .brand{ display:flex; align-items:center; gap:11px; } }
+  @media (max-width:640px){ .brand .mark{ width:30px; height:30px; padding:5px; } }
+
+  /* ---------- cabeçalho de cada tela: vitrine azul com arcos dourados (no PDF, o título editorial claro do A+B) ---------- */
+  body:not(.pdf-mode) .masthead{
+    --ink:#ffffff; --ink-secondary:rgba(226,234,246,.84); --ink-muted:rgba(208,219,236,.66);
+    --brand:#e3c58a; --brand-ink:#f0d9a6; --brand-wash:rgba(217,178,106,.16); --hairline-strong:rgba(255,255,255,.32); --surface-2:rgba(255,255,255,.08);
+    position:relative; overflow:hidden; isolation:isolate; align-items:flex-end;
+    border:0; border-radius:var(--radius-l); padding:34px 38px 30px; margin-bottom:30px; color:var(--ink);
+    background-color:#0d1b31;
+    background-image:linear-gradient(118deg, #0b1a30 0%, #13294b 52%, #1f3f72 100%);
+    box-shadow:0 26px 50px -30px rgba(9,20,40,.65);
+  }
+  body:not(.pdf-mode) .masthead::before{
+    content:""; position:absolute; z-index:-1; pointer-events:none; right:-90px; bottom:-170px; width:380px; height:380px; border-radius:50%;
+    border:1px solid rgba(217,178,106,.34); box-shadow:0 0 0 34px rgba(217,178,106,.045), 0 0 0 78px rgba(217,178,106,.03), 0 0 0 128px rgba(255,255,255,.018);
+  }
+  body:not(.pdf-mode) .masthead h2{ color:#fff; }
+  body:not(.pdf-mode) .masthead .prepared b{ color:#fff; }
+  body:not(.pdf-mode) .masthead .btn.ghost{ border-color:rgba(227,197,138,.62); color:#f3dfaf; background:rgba(227,197,138,.08); border-radius:10px; }
+  body:not(.pdf-mode) .masthead .btn.ghost:hover{ background:rgba(227,197,138,.2); border-color:#e7c47f; color:#fff; }
+  :root[data-theme="dark"] body:not(.pdf-mode) .masthead{ box-shadow:inset 0 0 0 1px rgba(217,178,106,.16), 0 26px 50px -30px rgba(0,0,0,.8); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) body:not(.pdf-mode) .masthead{ box-shadow:inset 0 0 0 1px rgba(217,178,106,.16), 0 26px 50px -30px rgba(0,0,0,.8); } }
+
+  /* ---------- cartões: cantos arredondados e relevo suave ---------- */
+  .form-card, .result-card, .panel, .chart-box, .sens-wrap, .table-panel, .timeline-box, .strategy-card, .ind-card, .note-box, .sum-lines,
+  .area-wrap, .ips-doc, .mini-bar-section, .chart-panel, .sug-box, .top3 .t, .ver-row, .sticky-sum{
+    border:1px solid var(--hairline); border-radius:var(--radius-m); box-shadow:var(--shadow-card);
+  }
+  .form-card > h3, .result-card > h3{ border-bottom-color:var(--hairline); }
+  .ind-card{ transition:transform .18s ease, box-shadow .2s ease, border-color .2s ease; }
+  .ind-card:hover{ transform:translateY(-1px); box-shadow:var(--shadow-lift); }
+  .ind-card .iv{ font-weight:400; }
+
+  /* ---------- indicadores do panorama: cartões com ícone e filete dourado ---------- */
+  .kpi-row{ gap:14px; border:0; }
+  .stat-tile, .stat-tile:first-child, .stat-tile + .stat-tile, .stat-tile:nth-child(odd), .stat-tile:nth-child(n+3){
+    background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius-m); box-shadow:var(--shadow-card); padding:18px 18px 16px; overflow:hidden;
+  }
+  .stat-tile::before{ content:""; position:absolute; left:0; top:0; right:0; height:3px; background:linear-gradient(90deg, var(--brand), rgba(214,176,106,0) 85%); }
+  .stat-tile .tile-head{ gap:10px; }
+  .stat-tile .tile-icon{ display:block; width:30px; height:30px; padding:7px; border-radius:9px; background:var(--brand-wash); color:var(--brand); }
+  .stat-tile .tile-head{ position:static; padding-right:40px; min-height:30px; align-items:flex-start; }
+  .stat-tile .tile-icon{ position:absolute; top:16px; right:14px; }
+  .stat-tile .label{ letter-spacing:.08em; line-height:1.35; }
+  .stat-tile .value{ font-weight:400; color:var(--ink); font-size:clamp(20px, 1.7vw, 30px); }
+  /* na Aposentadoria a área ao lado das premissas é estreita: indicadores em 2 colunas até telas bem largas */
+  @media (min-width:921px) and (max-width:1600px){ .app-shell .kpi-row{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:920px){ .kpi-row{ gap:10px; } .stat-tile, .stat-tile:first-child, .stat-tile + .stat-tile, .stat-tile:nth-child(odd), .stat-tile:nth-child(n+3){ padding:16px 14px 14px; } }
+
+  /* ---------- avisos ---------- */
+  .banner{ border-radius:12px; border:1px solid var(--hairline); border-left-width:4px; }
+  .banner.info{ border-color:rgba(184,137,60,.24); border-left-color:var(--brand); }
+  .banner.warn{ border-color:rgba(194,124,14,.26); border-left-color:var(--status-warning); }
+  .banner.err{ border-color:rgba(201,58,63,.26); border-left-color:var(--status-critical); }
+  .banner.ok{ border-color:rgba(23,138,90,.24); border-left-color:var(--status-good); }
+  .masthead + .banner.info{ border:0; border-left:2px solid var(--brand); border-radius:0; }   /* o parágrafo de abertura continua editorial */
+  .disclaimer{ border-radius:12px; }
+
+  /* ---------- botões e campos ---------- */
+  .btn{ border-radius:10px; box-shadow:0 1px 2px rgba(16,28,48,.12), 0 8px 18px -10px rgba(16,28,48,.5); transition:transform .15s ease, box-shadow .2s ease, background-color .2s ease, color .2s ease; }
+  .btn:hover{ transform:translateY(-1px); }
+  .btn:active, .btn:disabled, .btn:disabled:hover{ transform:none; }
+  .btn.ghost{ box-shadow:none; }
+  .btn-small, .btn-danger{ border-radius:8px; }
+  .btn-add{ border-radius:9px; border:1px dashed var(--hairline-strong); padding:8px 14px; }
+  .btn-add:hover{ border-color:var(--brand); background:var(--brand-wash); text-decoration:none; }
+  input, select, textarea{ border-radius:9px; }
+  .rt-row, .erow{ border-radius:12px; }
+  .dc-box{ border-radius:var(--radius-m); } .dc-opt{ border-radius:10px; }
+  .sticky-sum{ border-radius:12px; }
+  .trade-stage{ border-radius:20px; }
+
+  /* ---------- tabelas ---------- */
+  .table-scroll{ border:1px solid var(--hairline); border-radius:12px; }
+  table.ledger th, table.cmp th, table.sens th, .area-table th{ background:var(--surface-2); }
+  table.etable th{ border-bottom-color:var(--hairline-strong); }
+  .area-wrap{ border-top:1px solid var(--hairline); }
+  .sbar{ border-radius:6px; }
+  .meter{ height:8px; border-radius:6px; } .meter .fill{ border-radius:6px; }
+
+  /* ---------- roteiro da reunião: capítulos numerados em cartões ---------- */
+  .road{ gap:10px; border-top:0; }
+  .road-item{ grid-template-columns:56px minmax(0,1fr) auto; gap:16px; padding:16px 20px; margin:0; background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius-m); box-shadow:var(--shadow-card); transition:transform .18s ease, box-shadow .2s ease, border-color .2s ease; }
+  .road-item:hover{ background:var(--surface); transform:translateY(-1px); box-shadow:var(--shadow-lift); }
+  .road-item .n{ font:400 32px/1 "Fraunces",Georgia,serif; color:var(--brand); }
+  .road-item.done .n{ color:var(--status-good); }
+  .road-item.next{ margin:0; padding:16px 20px; border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand), var(--shadow-lift); background-color:var(--surface); background-image:linear-gradient(90deg, var(--brand-wash), rgba(214,176,106,0) 65%); }
+  .road-item .btn-small{ background:var(--surface); border-color:var(--hairline-strong); color:var(--ink); }
+  .road-item .btn-small:hover{ border-color:var(--brand); }
+  @media (max-width:920px){ .road-item{ grid-template-columns:44px minmax(0,1fr); padding:14px 16px; } .road-item.next{ padding:14px 16px; } .road-item .btn-small{ padding-left:12px; } }
+
+  /* ---------- painel de premissas ---------- */
+  .grp-icon{ width:30px; height:30px; padding:7px; border-radius:9px; background:var(--brand-wash); }
+
+  /* ---------- linhas finas que eram escuras ---------- */
+  .stepnav, footer.methodology{ border-top-color:var(--hairline); }
+
+  /* ---------- tablet e celular ---------- */
+  @media (max-width:920px){
+    body:not(.pdf-mode) .masthead{ padding:24px 20px 22px; border-radius:16px; margin-bottom:22px; align-items:flex-start; }
+  }
+
+  /* ---------- PDF: documento claro; sem relevo nem ícones que o gerador não desenha ---------- */
+  .pdf-mode .stat-tile::before{ background:var(--brand); }
+  .pdf-mode .stat-tile .tile-icon{ display:none; }
+  .pdf-mode .road-item.next{ background-image:none; }
