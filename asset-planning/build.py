@@ -73,13 +73,13 @@ index = f'''<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/app.css?v={BUILD}">
 </head>
 <body>
 {body}
 <script src="assets/chart.umd.min.js"></script>
 <script src="assets/html2pdf.bundle.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v={BUILD}"></script>
 </body>
 </html>
 '''
@@ -93,7 +93,9 @@ wr('manifest.webmanifest', json.dumps({
         {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
         {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
 }, ensure_ascii=False, indent=2) + "\n", docs)
-shell = ["./", "index.html", "manifest.webmanifest", "assets/app.css", "assets/app.js", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js",
+# app.css e app.js levam ?v=BUILD no endereço: a cada versão publicada o navegador busca os arquivos novos,
+# em vez de montar a página nova com o CSS/JS antigos guardados pelo service worker.
+shell = ["./", "index.html", "manifest.webmanifest", f"assets/app.css?v={BUILD}", f"assets/app.js?v={BUILD}", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js",
          "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png", "assets/fonts/fraunces-opsz.woff2", "assets/fonts/public-sans.woff2"]
 wr('sw.js', rd('pwa/sw.template.js').replace('__BUILD_ID__', BUILD).replace('__SHELL__', json.dumps(shell)), docs)
 wr('.nojekyll', '', docs)

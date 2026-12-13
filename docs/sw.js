@@ -3,7 +3,7 @@
    uma nova versão publicada apareça assim que houver conexão. Nenhum dado de cliente passa por aqui. */
 const BUILD_ID = "d0e3338875";
 const CACHE = "asset-planning-" + BUILD_ID;
-const SHELL = ["./", "index.html", "manifest.webmanifest", "assets/app.css", "assets/app.js", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png", "assets/fonts/fraunces-opsz.woff2", "assets/fonts/public-sans.woff2"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "assets/app.css?v=d0e3338875", "assets/app.js?v=d0e3338875", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png", "assets/fonts/fraunces-opsz.woff2", "assets/fonts/public-sans.woff2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
