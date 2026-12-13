@@ -82,5 +82,7 @@ do domínio na Cloudflare) com a ferramenta no Cloudflare Pages, ou **Netlify**/
 - **Página 404:** confira branch `master` e pasta `/docs` em Settings → Pages e aguarde alguns minutos.
 - **"DNS check unsuccessful":** confira o registro CNAME (nome `assetplanning`, valor `elizeumanicoba.github.io`, sem
   barra nem `https://`) e aguarde a propagação.
-- **Página antiga depois de atualizar:** recarregue duas vezes ou feche e abra o app instalado.
+- **Página antiga depois de atualizar:** desde o build com `?v=` no CSS/JS, uma recarga basta. Se não bastar, confira em
+  Actions se o "pages build and deployment" passou; uma nova tentativa que fica presa na fila não pode ser cancelada,
+  e o jeito de destravar é publicar um commit novo na `master`.
 - **Os dados sumiram:** vieram de outro navegador/aparelho ou o histórico foi limpo. Restaure o último backup.
