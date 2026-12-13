@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="build-id" content="51d1e3596d">
+<meta name="build-id" content="c2621e2ceb">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0a1628">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/app.css?v=51d1e3596d">
+<link rel="stylesheet" href="assets/app.css?v=c2621e2ceb">
 </head>
 <body>
 <header class="appbar" id="appbar">
@@ -75,7 +75,7 @@
         <div class="frow"><div class="fl">Nome do cliente<small>Ou um identificador, se preferir não usar o nome completo.</small></div><div class="fi" style="width:300px"><input type="text" maxlength="80" data-path="client.name" autocomplete="off" style="text-align:left"></div></div>
         <div class="frow"><div class="fl">Data da reunião</div><div class="fi"><input type="date" data-path="meeting.date"></div></div>
         <div class="frow"><div class="fl">Participantes<small>Quem está na reunião (ex.: casal, contador).</small></div><div class="fi" style="width:300px"><input type="text" maxlength="300" data-path="meeting.participants" autocomplete="off" style="text-align:left"></div></div>
-        <div class="frow"><div class="fl">Motivo e expectativas<small>O que o cliente espera sair desta reunião.</small></div><div class="fi" style="width:360px"><textarea rows="3" maxlength="600" data-path="meeting.purpose"></textarea></div></div>
+        <div class="frow"><div class="fl">Motivo e expectativas<small>O que o cliente espera obter desta reunião.</small></div><div class="fi" style="width:360px"><textarea rows="3" maxlength="600" data-path="meeting.purpose"></textarea></div></div>
       </div>
     </section>
 
@@ -110,14 +110,16 @@
       <div class="eyebrow"><span>Profissional e escopo</span></div>
       <div class="form-card">
         <h3>Identificação usada no aviso legal de todos os relatórios</h3>
-        <div class="card-hint">Sem uma instituição por trás, estas informações são a sua proteção e a transparência devida ao cliente. Recomendações individualizadas de valores mobiliários exigem autorização própria da CVM (consultor): certificação, como o CFP, não substitui essa autorização. Confirme o enquadramento de cada serviço com um advogado de sua confiança.</div>
+        <div class="card-hint">Sem uma instituição por trás, estas informações são a sua proteção e a transparência devida ao cliente. Recomendações individualizadas de valores mobiliários exigem habilitação na CVM, como consultor (Res. CVM 19) ou como assessor de investimento vinculado a um intermediário (Res. CVM 178). Certificação, como o CFP, não substitui essa habilitação. Confirme o enquadramento de cada serviço com um advogado de sua confiança.</div>
         <div class="frow"><div class="fl">Nome do planejador ou escritório</div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.name" autocomplete="off"></div></div>
         <div class="frow"><div class="fl">Certificações<small>Ex.: CFP®, CPA-20.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cert"></div></div>
-        <div class="frow"><div class="fl">Autorização de consultor de valores mobiliários (CVM)</div><div class="fi" style="width:260px"><select data-path="pro.cvm"><option value="nao">Não possuo</option><option value="sim">Possuo</option></select></div></div>
-        <div class="frow"><div class="fl">Registro/número da autorização<small>Preencha se possuir.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cvmNo"></div></div>
+        <div class="frow"><div class="fl">Habilitação na CVM<small>Define o aviso legal do relatório e do IPS.</small></div><div class="fi" style="width:260px"><select data-path="pro.cvm"><option value="nao">Planejador sem registro na CVM</option><option value="assessor">Assessor de investimento (Res. CVM 178)</option><option value="sim">Consultor de valores mobiliários (Res. CVM 19)</option></select></div></div>
+        <div class="frow"><div class="fl">Registro na CVM<small>Assessor ou consultor: número do registro ou ato declaratório.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cvmNo"></div></div>
+        <div class="frow"><div class="fl">Intermediário contratante<small>Só para assessor: corretora ou banco ao qual está vinculado.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.intermediary"></div></div>
+        <div class="frow"><div class="fl">Ouvidoria do intermediário<small>Só para assessor: telefone ou site da ouvidoria.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.ombudsman"></div></div>
         <div class="frow"><div class="fl">Escopo do serviço<small>O que está incluído e o que não está.</small></div><div class="fi" style="width:360px"><textarea rows="3" maxlength="1000" data-path="pro.scope"></textarea></div></div>
         <div class="frow"><div class="fl">Remuneração</div><div class="fi" style="width:360px"><textarea rows="2" maxlength="500" data-path="pro.fee"></textarea></div></div>
-        <div class="frow"><div class="fl">Conflitos de interesse<small>Se não houver, escreva "nenhum conhecido".</small></div><div class="fi" style="width:360px"><textarea rows="2" maxlength="1000" data-path="pro.conflicts"></textarea></div></div>
+        <div class="frow"><div class="fl">Conflitos de interesse<small>Se não houver, escreva “nenhum conhecido”.</small></div><div class="fi" style="width:360px"><textarea rows="2" maxlength="1000" data-path="pro.conflicts"></textarea></div></div>
       </div>
     </section>
 
@@ -139,7 +141,7 @@
       <div><h2>Diagnóstico <em>financeiro</em></h2><div class="client" data-client-line>—</div></div>
       <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfDiag" type="button" hidden>Salvar relatório (PDF)</button></div></div>
     </div>
-    <div class="banner info no-pdf"><b>Como usar.</b> Cadastre ativos, dívidas e o fluxo de caixa da família. Cada dado leva um rótulo de qualidade (confirmada, declarada, estimada ou pendente) e o relatório mostra essas limitações. As faixas dos indicadores são pontos de partida educativos: ajuste-as ao cliente.</div>
+    <div class="banner info no-pdf"><b>Como usar.</b> Cadastre ativos, dívidas e o fluxo de caixa da família. Cada dado leva um rótulo de qualidade da informação (confirmada, declarada, estimada ou pendente) e o relatório mostra essas limitações. As faixas dos indicadores são pontos de partida educativos: ajuste-as ao cliente.</div>
     <div id="diagBanner"></div>
 
     <section class="block keep"><div class="eyebrow"><span>Panorama</span></div><div class="kpi-row" id="diagKpis"></div></section>
@@ -216,7 +218,7 @@
     <p class="rail-sub" style="margin-top:0">Seus dados ficam só neste navegador (armazenamento local); nada é enviado a servidores. Use identificadores em vez do nome completo se preferir.</p>
 
     <details class="grp" open>
-      <summary><span class="grp-title"><span class="grp-icon" data-icon="clock"></span>Cliente &amp; linha do tempo</span></summary>
+      <summary><span class="grp-title"><span class="grp-icon" data-icon="clock"></span>Cliente e linha do tempo</span></summary>
       <div class="grp-body">
         <div class="field">
           <label>Cliente (opcional)</label>
@@ -245,7 +247,7 @@
         <div class="field">
           <label>Dívidas <span style="color:var(--ink-muted); font-weight:400;">(saldo devedor total)</span></label>
           <div class="prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="assets.debts" data-money="1"></div>
-          <div class="hint">Usado só no patrimônio líquido. As parcelas entram como retiradas mensais extras.</div>
+          <div class="hint">Entra apenas no cálculo do patrimônio líquido. Lance as parcelas como retiradas mensais extras.</div>
         </div>
         <div class="field">
           <label>Valorização real anual do imobilizado</label>
@@ -262,7 +264,7 @@
           <div class="field"><label>Retorno nominal líquido a.a.</label><div class="suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="rates.nominal" data-pct="1"></div></div>
           <div class="field"><label>Inflação (IPCA) a.a.</label><div class="suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="rates.inflation" data-pct="1"></div></div>
         </div>
-        <div class="hint" style="margin-top:-4px">Informe o retorno já descontados taxas, custos e IR. Veja o teste de sensibilidade no relatório.</div>
+        <div class="hint" style="margin-top:-4px">Informe o retorno já líquido de taxas, custos e IR. Veja o teste de sensibilidade no relatório.</div>
         <div class="real-rate-note" id="realRateNote"></div>
         <label class="switch-row"><input type="checkbox" data-path="rates.differentiate" id="differentiateChk"><span>Usar taxas diferentes após a aposentadoria</span></label>
         <div class="field-row" id="postRatesRow" style="display:none;">
@@ -273,7 +275,7 @@
     </details>
 
     <details class="grp" open>
-      <summary><span class="grp-title"><span class="grp-icon" data-icon="cashflow"></span>Fluxo de caixa &amp; objetivo</span></summary>
+      <summary><span class="grp-title"><span class="grp-icon" data-icon="cashflow"></span>Fluxo de caixa e objetivo</span></summary>
       <div class="grp-body">
         <div class="field-row">
           <div class="field"><label>Receita mensal</label><div class="prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="cashflow.income" data-money="1"></div></div>
@@ -319,7 +321,7 @@
     <details class="grp">
       <summary><span class="grp-title"><span class="grp-icon" data-icon="annual"></span>Eventos anuais ou únicos</span></summary>
       <div class="grp-body">
-        <div class="hint">Ex.: venda de imóvel, herança, 13º. Deixe "até idade" vazio para um evento único. Valem em qualquer idade, inclusive na aposentadoria.</div>
+        <div class="hint">Ex.: venda de imóvel, herança, 13º. Deixe “até a idade” vazio para um evento único. Valem em qualquer idade, inclusive na aposentadoria.</div>
         <div class="row-table" id="extraAnnualTable"></div>
         <button class="btn-add" id="addAnnualRow" type="button">+ Evento anual/único</button>
       </div>
@@ -442,7 +444,7 @@
         <div class="form-card no-pdf">
           <h3>Premissas da simulação</h3>
           <div class="card-hint"><b>Leia antes:</b> isto não é probabilidade de sucesso nem previsão. Mostra a <b>faixa de resultados</b> que as premissas abaixo produzem quando os retornos oscilam de mês a mês. Volatilidade e tipo de distribuição são hipóteses que ninguém conhece com precisão, e a faixa muda muito com elas: por isso a seção mostra também o que acontece quando essas premissas mudam.</div>
-          <div class="frow"><div class="fl">Volatilidade anual do retorno real<small>Desvio-padrão dos retornos. Carteiras de renda fixa pós ficam perto de 2% a 4%; carteiras com renda variável, de 10% a 20% (valores de referência, não regras).</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="mc.vol" data-pct="1"></div></div>
+          <div class="frow"><div class="fl">Volatilidade anual do retorno real<small>Desvio-padrão dos retornos. Carteiras de renda fixa pós-fixada ficam perto de 2% a 4%; carteiras com renda variável, de 10% a 20% (valores de referência, não regras).</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="mc.vol" data-pct="1"></div></div>
           <div class="frow"><div class="fl">Distribuição dos retornos<small>Caudas pesadas dão mais peso a meses extremos, com a mesma volatilidade.</small></div><div class="fi" style="width:230px"><select data-path="mc.dist"><option value="normal">Normal</option><option value="tstudent">Caudas pesadas (t de Student, 4 g.l.)</option></select></div></div>
           <div class="frow"><div class="fl">Plano simulado<small>Qual aporte e qual gasto entram na simulação.</small></div><div class="fi" style="width:230px"><select data-path="mc.scenario"><option value="atual">Plano atual (aporte realizado)</option><option value="consumir">Com o aporte adicional que consome a reserva</option></select></div></div>
           <div class="frow"><div class="fl">Número de cenários simulados<small>Mais cenários suavizam a faixa; não mudam a premissa.</small></div><div class="fi"><select data-path="mc.sims" data-num="1"><option value="500">500</option><option value="1000">1.000</option><option value="2000">2.000</option><option value="5000">5.000</option><option value="10000">10.000</option></select></div></div>
@@ -471,7 +473,7 @@
         <div class="eyebrow"><span>Evolução ano a ano</span></div>
         <div class="table-panel">
           <div class="table-panel-head">
-            <h3>Ledger da reserva financeira</h3>
+            <h3>Extrato anual da reserva financeira</h3>
             <div class="scenario-select no-pdf">
               <label for="scenarioPick">Cenário:</label>
               <select id="scenarioPick">
@@ -557,7 +559,7 @@
         <h3>Premissas</h3>
         <div class="frow"><div class="fl">Recurso extra mensal para dívidas<small>Valor novo, além das prestações. As prestações de dívidas quitadas também são redirecionadas.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="debtPlan.extra" data-money="1"></div></div>
         <div class="frow"><div class="fl">Estratégia destacada</div><div class="fi" style="width:260px"><select data-path="debtPlan.strategy"><option value="avalanche">Avalanche (maior custo primeiro)</option><option value="bola">Bola de neve (menor saldo primeiro)</option><option value="fluxo">Fluxo de caixa (maior alívio mensal)</option></select></div></div>
-        <div class="frow"><div class="fl">Retorno líquido da alternativa de investimento<small id="altHint">% a.a. nominal, já líquido de IR e custos. Em branco: usa 85% do retorno nominal das premissas.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="debtPlan.altReturn" data-pct="1" data-nullable="1" placeholder="Automático"></div></div>
+        <div class="frow"><div class="fl">Retorno líquido da alternativa de investimento<small id="altHint">% a.a. nominal, já líquido de IR e custos. Em branco: usa o retorno nominal líquido das premissas.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="debtPlan.altReturn" data-pct="1" data-nullable="1" placeholder="Automático"></div></div>
       </div>
       <div id="cxCompare"></div></div>
       <div class="chart-box keep"><h3>Saldo devedor total ao longo do tempo</h3><div class="sub">Cada linha é uma estratégia com o mesmo recurso extra.</div><div class="cv"><canvas id="chartDebt"></canvas></div></div>
@@ -583,7 +585,7 @@
       <div><h2>Proteção da <em>família</em></h2><div class="client" data-client-line>—</div></div>
       <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfProt" type="button" hidden>Salvar relatório (PDF)</button></div></div>
     </div>
-    <div class="banner info no-pdf"><b>Como funciona.</b> Método da necessidade: soma o que a família precisaria ter em caso de morte ou invalidez e desconta o que já existe. O resultado é um <b>capital necessário</b>, não a indicação de um produto. A escolha e a contratação de qualquer cobertura exigem profissional habilitado (corretor de seguros).</div>
+    <div class="banner info no-pdf"><b>Como funciona.</b> Método das necessidades (<i>needs analysis</i>): soma o que a família precisaria ter em caso de morte ou invalidez e desconta o que já existe. O resultado é um <b>capital necessário</b>, não a indicação de um produto. A escolha e a contratação de qualquer cobertura exigem profissional habilitado (corretor de seguros).</div>
 
     <div class="sticky-sum no-pdf" id="protSticky"></div>
     <div class="form-card no-pdf">
@@ -624,7 +626,7 @@
       <div><h2>Compromisso de <em>planejamento</em> (IPS)</h2><div class="client" data-client-line>—</div></div>
       <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfIps" type="button" hidden>Salvar documento (PDF)</button></div></div>
     </div>
-    <div class="banner info no-pdf"><b>O que é este documento.</b> Um IPS de planejamento: reúne o diagnóstico, os objetivos, os compromissos que o cliente assume, as regras para decidir quando o plano muda e as responsabilidades de cada lado. <b>Não escolhe investimentos</b>: não traz alocação de ativos nem recomendação de valores mobiliários, que exigem autorização da CVM. Escolha cada item do que entra, revise com o cliente e registre o aceite.</div>
+    <div class="banner info no-pdf"><b>O que é este documento.</b> Um IPS de planejamento: reúne o diagnóstico, os objetivos, os compromissos que o cliente assume, as regras para decidir quando o plano muda e as responsabilidades de cada lado. <b>Não escolhe investimentos</b>: não traz alocação de ativos nem recomendação de valores mobiliários, que exigem habilitação na CVM. Escolha cada item do que entra, revise com o cliente e registre o aceite.</div>
     <div id="ipsWarnings" class="no-pdf"></div>
 
     <div class="form-card no-pdf">
@@ -637,8 +639,8 @@
       <div class="frow"><div class="fl">Eventos que exigem revisão fora do calendário</div><div class="fi" style="width:380px"><textarea rows="3" maxlength="600" data-path="ips.events"></textarea></div></div>
       <div class="frow"><div class="fl">Observações do documento<small>Aparece no fim, antes das assinaturas.</small></div><div class="fi" style="width:380px"><textarea rows="2" maxlength="1000" data-path="ips.notes"></textarea></div></div>
       <div id="ipsInvestForm">
-        <div class="frow"><div class="fl">Data do perfil de investidor<small>Com autorização da CVM: o perfil vale por até 24 meses.</small></div><div class="fi"><input type="date" data-path="ips.profileDate"></div></div>
-        <div class="frow"><div class="fl">Diretrizes de investimento<small>De responsabilidade do consultor autorizado; a ferramenta não as gera.</small></div><div class="fi" style="width:380px"><textarea rows="4" maxlength="2000" data-path="ips.investmentPolicy"></textarea></div></div>
+        <div class="frow"><div class="fl">Data do perfil de investidor<small>Com habilitação na CVM: atualize o perfil em intervalos de no máximo 5 anos (Res. CVM 30, art. 9º).</small></div><div class="fi"><input type="date" data-path="ips.profileDate"></div></div>
+        <div class="frow"><div class="fl">Diretrizes de investimento<small>De responsabilidade do profissional habilitado (consultor ou assessor); a ferramenta não as gera.</small></div><div class="fi" style="width:380px"><textarea rows="4" maxlength="2000" data-path="ips.investmentPolicy"></textarea></div></div>
       </div>
     </div>
 
@@ -747,7 +749,7 @@
           <div class="frow" id="tradeLeftRow" hidden><div class="fl">Aportes restantes até o vencimento<small id="tradeLeftHint"></small></div><div class="fi"><input type="number" id="tradeLeft" min="1" max="1200" step="1" inputmode="numeric"></div></div>
           <div class="frow"><div class="fl">Responsável</div><div class="fi"><select id="tradeOwner"><option value="cliente">Cliente</option><option value="planejador">Planejador</option><option value="especialista">Especialista externo</option></select></div></div>
           <div class="frow"><div class="fl">Revisar a decisão em<small>Data em que planejador e cliente conferem se o combinado está acontecendo.</small></div><div class="fi"><input type="date" id="tradeReview"></div></div>
-          <div class="frow" id="tradeWordsRow"><div class="fl">Como o cliente explica a escolha<small>Nas palavras dele. Vai para o memorando de decisão e para o IPS.</small></div><div class="fi" style="width:380px"><textarea id="tradeClientWords" rows="3" maxlength="1000"></textarea></div></div>
+          <div class="frow" id="tradeWordsRow"><div class="fl">Como o cliente explica a escolha<small>Nas palavras do cliente. Vai para o memorando de decisão e para o IPS.</small></div><div class="fi" style="width:380px"><textarea id="tradeClientWords" rows="3" maxlength="1000"></textarea></div></div>
           <div class="card-actions" id="tradeSentenceRow"><button class="btn-add" id="tradeUseSentence" type="button">Começar pela frase pronta</button></div>
         </div>
         <div class="card-actions" style="padding-top:10px"><span id="tradeButtons"></span><span class="toast" id="tradeToast"></span></div>
@@ -773,8 +775,8 @@
       <label class="switch-row" style="padding:6px 0 10px"><input type="checkbox" data-path="succ.spouse"><span>Há cônjuge ou companheiro(a) sobrevivente</span></label>
       <div class="frow"><div class="fl">Regime de bens<small>Define a meação: parte do patrimônio que já pertence ao cônjuge e não é herança.</small></div><div class="fi" style="width:260px"><select data-path="succ.regime"><option value="comunhao_parcial">Comunhão parcial de bens</option><option value="comunhao_universal">Comunhão universal de bens</option><option value="separacao">Separação de bens</option><option value="participacao">Participação final nos aquestos</option></select></div></div>
       <div class="frow" id="succCommonRow"><div class="fl">Parcela do patrimônio adquirida em comum<small>% dos bens comprados durante o casamento (comunhão parcial). Bens anteriores, doados ou herdados ficam fora da meação.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.commonPct" data-pct="1"></div></div>
-      <div class="frow"><div class="fl">Herdeiros<small>Descendentes, ascendentes e cônjuge, quando herdeiros. Com herdeiros necessários, metade do patrimônio é indisponível (legítima).</small></div><div class="fi"><input type="number" min="0" max="30" data-path="succ.heirs"></div></div>
-      <div class="frow"><div class="fl">ITCMD<small>Imposto estadual sobre a herança. Em geral de 2% a 8%; a alíquota efetiva depende do estado e do valor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.itcmd" data-pct="1"></div></div>
+      <div class="frow"><div class="fl">Herdeiros<small>Descendentes, ascendentes e cônjuge, quando herdeiros. Com herdeiros necessários, metade da herança (após a meação) é indisponível: é a legítima (CC, arts. 1.789 e 1.846).</small></div><div class="fi"><input type="number" min="0" max="30" data-path="succ.heirs"></div></div>
+      <div class="frow"><div class="fl">ITCMD<small>Imposto estadual sobre a herança. Teto de 8% (Resolução do Senado nº 9/1992); desde a EC nº 132/2023, as alíquotas devem ser progressivas conforme o valor do quinhão. A alíquota efetiva depende do estado e do valor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.itcmd" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Honorários advocatícios<small>% do monte-mor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.fees" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Custas, emolumentos e certidões<small>% do monte-mor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.costs" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Duração do inventário<small>Meses de custo de manutenção dos bens.</small></div><div class="fi"><input type="number" min="0" max="120" data-path="succ.months"></div></div>
@@ -947,6 +949,6 @@
 
 <script src="assets/chart.umd.min.js"></script>
 <script src="assets/html2pdf.bundle.min.js"></script>
-<script src="assets/app.js?v=51d1e3596d"></script>
+<script src="assets/app.js?v=c2621e2ceb"></script>
 </body>
 </html>

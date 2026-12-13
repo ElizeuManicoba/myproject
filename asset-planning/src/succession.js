@@ -42,13 +42,13 @@ const Succession = (function () {
     const estateAssets = Math.max(1, assets - pension);
     return {
       assets: assets, pension: pension, pensionAuto: pensionAuto, pensionIsOverride: c.pensionOverride != null, life: life, debts: debts,
-      monte: monte, meacao: meacao, base: base, community: !!community, legitima: monte * 0.5, heirs: c.heirs,
+      monte: monte, meacao: meacao, base: base, community: !!community, legitima: base * 0.5, heirs: c.heirs,
       itcmd: itcmd, fees: fees, costs: costs, carry: carry, total: total, totalPct: monte > 0 ? total / monte * 100 : null,
       liquidOutside: outside, liquidInside: liquidInsideEstate, gap: gap, gapAfterRelease: gapAfterRelease,
       coverage: total > 0 ? Math.min(2, outside / total) : null,
       illiquid: illiquid, illiquidShare: illiquid / estateAssets * 100,
       parts: [
-        { key: "itcmd", label: "ITCMD (imposto estadual sobre a herança)", value: itcmd },
+        { key: "itcmd", label: "ITCMD, imposto estadual sobre a herança", value: itcmd },
         { key: "fees", label: "Honorários advocatícios", value: fees },
         { key: "costs", label: "Custas, emolumentos e certidões", value: costs },
         { key: "carry", label: "Custo de manter os bens durante o inventário", value: carry }

@@ -15,7 +15,7 @@ ok("partes somam o total", near(a.parts.reduce((t, x) => t + x.value, 0), a.tota
 ok("liquidez fora do inventário = previdência 100 mil + seguro 0; lacuna = 56.000", a.liquidOutside === 100000 && near(a.gap, 56000, 1e-6));
 ok("liquidez dentro do inventário (imediata + curta, sem previdência) = 200 mil; liberada por alvará fecha a lacuna", a.liquidInside === 200000 && a.gapAfterRelease === 0);
 ok("parcela ilíquida do patrimônio no inventário = 1 mi / 2 mi = 50%", near(a.illiquidShare, 50, 1e-9));
-ok("legítima = 50% do monte (parte indisponível)", near(a.legitima, 980000, 1e-6));
+ok("legítima = 50% da herança (monte − meação) = 490 mil (CC 1.789/1.846)", near(a.legitima, 490000, 1e-6));
 
 // ---- regimes, cônjuge e premissas
 const withRegime = (r, extra) => S.analyze(Object.assign(clone(s), { succ: Object.assign({}, s.succ, { regime: r }, extra || {}) }), { bs });

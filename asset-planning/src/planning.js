@@ -160,7 +160,7 @@ const Planning = (function (E) {
     const sc = ctx.succession;
     if (sc && sc.monte > 0 && sc.gap > 0) {
       add("liquidez_sucessao", "Prever o caixa para o inventário da família", sc.gap > sc.total * 0.5 ? "alta" : "media", "planejador",
-        "Custos estimados do inventário: " + brl(sc.total) + " (" + pct(sc.totalPct, 1) + " do patrimônio líquido), contra " + brl(sc.liquidOutside) + " de liquidez fora do inventário. Lacuna de caixa imediato: " + brl(sc.gap) + ".",
+        "Custos estimados do inventário: " + brl(sc.total) + " (" + pct(sc.totalPct, 1) + " do monte líquido), contra " + brl(sc.liquidOutside) + " de liquidez fora do inventário. Lacuna imediata de caixa: " + brl(sc.gap) + ".",
         "Confirmar com um advogado o regime de bens, a alíquota do ITCMD no estado e o tipo de inventário, e decidir com o cliente como esse caixa será formado.");
     }
     if (ctx.tauEst != null && ctx.tauEst > 0 && !(s.retTax && s.retTax.on)) {
@@ -208,14 +208,16 @@ const Planning = (function (E) {
     const p = s.pro;
     const filled = !!(p.name && p.scope);
     const cvm = p.cvm === "sim"
-      ? "Autorização de consultor de valores mobiliários (CVM): possui" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      ? "Consultor de valores mobiliários autorizado pela CVM (Res. CVM 19)" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      : p.cvm === "assessor"
+      ? "Assessor de investimento registrado na CVM" + (p.cvmNo ? " — " + p.cvmNo : "") + ", atuando como preposto de " + (p.intermediary || "[intermediário]") + " (Res. CVM 178). Recomendações de investimento seguem a política de adequação ao perfil (suitability) do intermediário. Ouvidoria do intermediário: " + (p.ombudsman || "[preencher]") + "."
       : "Não possui autorização de consultor de valores mobiliários da CVM; este material não contém recomendação individualizada de valores mobiliários.";
     return {
       filled,
       lines: [
         "Material educativo e de apoio ao planejamento financeiro, elaborado com base nas informações fornecidas pelo cliente e nas premissas indicadas. Projeções dependem de premissas e não garantem resultado futuro.",
         "Profissional: " + (p.name || "[preencher]") + (p.cert ? " (" + p.cert + ")" : "") + ". " + cvm,
-        "Escopo do serviço: " + (p.scope || "[preencher]") + ". Remuneração: " + (p.fee || "[preencher]") + ". Conflitos de interesse: " + (p.conflicts || "[preencher; informe 'nenhum conhecido' se for o caso]") + "."
+        "Escopo do serviço: " + (p.scope || "[preencher]") + ". Remuneração: " + (p.fee || "[preencher]") + ". Conflitos de interesse: " + (p.conflicts || "[preencher; informe “nenhum conhecido” se for o caso]") + "."
       ]
     };
   }
