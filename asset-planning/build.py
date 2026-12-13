@@ -34,7 +34,11 @@ wr('dist/asset-planning.html', artifact)
 
 # ---------- 2) página autônoma para testes ----------
 chart_js, h2p_js = rd('chart.umd.min.js', assets), rd('html2pdf.bundle.min.js', assets)
-local = "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>\n<title>Asset Planning</title>\n<meta name='build-id' content='" + BUILD + "'>\n<style>\n" + css + "\n</style></head><body>\n" + body + "\n<script>" + chart_js + "</script>\n<script>" + h2p_js + "</script>\n<script>\n" + js + "\n</script>\n</body></html>"
+import base64
+def font64(name): return base64.b64encode(open(os.path.join(assets, 'fonts', name), 'rb').read()).decode('ascii')
+local_fonts = ('@font-face{font-family:"Fraunces";src:url(data:font/woff2;base64,' + font64('fraunces-opsz.woff2') + ') format("woff2");font-weight:100 900;font-style:normal;font-display:swap}\n'
+               '@font-face{font-family:"Public Sans";src:url(data:font/woff2;base64,' + font64('public-sans.woff2') + ') format("woff2");font-weight:100 900;font-style:normal;font-display:swap}\n')
+local = "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>\n<title>Asset Planning</title>\n<meta name='build-id' content='" + BUILD + "'>\n<style>\n" + local_fonts + css + "\n</style></head><body>\n" + body + "\n<script>" + chart_js + "</script>\n<script>" + h2p_js + "</script>\n<script>\n" + js + "\n</script>\n</body></html>"
 wr('dist/asset-planning.local.html', local)
 
 # ---------- 3) site para o GitHub Pages ----------
@@ -60,12 +64,11 @@ index = f'''<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="build-id" content="{BUILD}">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f2f4ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131512" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0a1628">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Asset Planning">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Asset Planning</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -84,7 +87,7 @@ wr('index.html', index, docs)
 wr('manifest.webmanifest', json.dumps({
     "name": "Asset Planning", "short_name": "Asset Planning", "lang": "pt-BR",
     "description": "Planejamento financeiro e tributário: diagnóstico, objetivos, aposentadoria, proteção, sucessão e plano de ação.",
-    "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f2f4ee", "theme_color": "#8a5a1e",
+    "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f4f1ea", "theme_color": "#0a1628",
     "icons": [
         {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
         {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
