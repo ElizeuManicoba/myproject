@@ -34,6 +34,13 @@ Meta que vence depois da aposentadoria recebe só os aportes até a aposentadori
 restante é contado até o vencimento e só mudam prazo, responsável e data de revisão; antes, uma versão é guardada.
 Excluir uma meta com decisão vigente pede o destino do valor (aposentadoria, outra meta ou orçamento da família): a ação
 e o compromisso antigos ficam encerrados, como histórico.
+Com decisão vigente, o simulador usa o prazo salvo (aportes restantes até o vencimento): esse é o cenário marcado como
+plano vigente, com a mesma renda da tela Aposentadoria. Se o prazo salvo for menor que o da meta, a simulação até a data
+da meta aparece à parte, marcada como alternativa.
+No vencimento, a decisão sai das vigentes. Com retorno à aposentadoria, o valor volta a Objetivos, ao limite do
+simulador e ao IPS; a ação fica concluída e o compromisso fica na lista, desmarcado, como "Cumprido". Com o valor mantido
+fora, ele passa ao orçamento da família até a aposentadoria, com ação e compromisso próprios. Nos dois casos, uma versão
+"Antes do vencimento" guarda o registro como estava.
 
 Versões (fotografias do plano e comparação) é um utilitário fora das etapas. O aceite do IPS guarda uma versão
 automaticamente, para comparar nas revisões.

@@ -285,8 +285,8 @@ const Engine = (function () {
       m.phaseRows.forEach(function (row, i) { if (row.ageFrom < p.retireAge) w.push("Fase #" + (i + 1) + ": começa antes da aposentadoria e vale a partir da idade de aposentar."); if (row.pct > 150) w.push("Fase #" + (i + 1) + ": gasto acima de 150% do desejado, confirme."); });
     }
     if (m.retTax && m.retTax.on && !m.taxRows.length && m.retTax.manual == null) w.push("Tributação do resgate ativada sem estrutura informada: nenhum IR foi aplicado. Cadastre onde está o capital (PGBL, VGBL, tributável, isento) ou informe uma alíquota efetiva.");
-    const redTot = (m.redirects || []).reduce(function (t, r) { return t + (r.monthly > 0 ? r.monthly : 0); }, 0);
-    if ((m.redirects || []).some(function (r) { return r.goalId > 0 && r.monthly > 0 && !(m.goals || []).some(function (g) { return g.id === r.goalId; }); })) w.push("Há uma decisão de redirecionamento para uma meta que não existe mais: escolha o destino do valor em Objetivos.");
+    const redTot = redirectedNow(m);   // só o que sai da aposentadoria agora: decisão vencida com retorno já não conta
+    if ((m.redirects || []).some(function (r) { return r.goalId > 0 && redirectNow(m, r).toGoal && !(m.goals || []).some(function (g) { return g.id === r.goalId; }); })) w.push("Há uma decisão de redirecionamento para uma meta que não existe mais: escolha o destino do valor em Objetivos.");
     if (redTot > Math.max(0, c.executed) + 0.5) w.push("O aporte redirecionado para metas supera o aporte mensal: a carteira da aposentadoria passaria a ser sacada antes de aposentar.");
     m.extraMonthly.forEach(function (row, i) { if (!(row.ageTo > row.ageFrom)) w.push("Aporte/retirada mensal #" + (i + 1) + ": a idade final deve ser maior que a inicial (linha ignorada)."); });
     m.extraAnnual.forEach(function (row, i) { if (row.age < p.currentAge && !(row.ageTo > p.currentAge)) w.push("Evento anual #" + (i + 1) + ": ocorre antes da idade atual e é ignorado."); });
@@ -317,6 +317,16 @@ const Engine = (function () {
     for (let t = 0; t < end; t++) { out[t] = r.monthly * (esc ? 1 : Math.pow(1 + iM, -(t + 1))); if (t < left && r.goalId > 0) goal[t] = out[t]; }
     return { out: out, goal: goal, left: left, end: end };
   }
+  /* Situação da decisão no mês corrente. "ativa": a meta recebe. "fora": o prazo da meta acabou e o valor segue fora da aposentadoria
+     até aposentar. "orcamento": valor mantido no orçamento da família. "encerrada": venceu e o valor voltou para a aposentadoria.
+     out = quanto sai do aporte da aposentadoria por mês agora (R$/mês, como combinado). */
+  function redirectNow(m, r, now) {
+    const f = redirectFlows(m, r, { now: now instanceof Date ? now : clock() }), has = r.monthly > 0;
+    const out = has && f.end > 0 ? r.monthly : 0;
+    const status = !has ? "encerrada" : !(r.goalId > 0) ? (out > 0 ? "orcamento" : "encerrada") : f.left > 0 ? "ativa" : out > 0 ? "fora" : "encerrada";
+    return { left: f.left, out: out, toGoal: status === "ativa", status: status };
+  }
+  const redirectedNow = (m, now) => (m.redirects || []).reduce(function (t, r) { return t + redirectNow(m, r, now).out; }, 0);
 
   /* ---------- tributação do resgate: o módulo fiscal informa a alíquota efetiva ---------- */
   let taxProvider = null;
@@ -615,7 +625,7 @@ const Engine = (function () {
     });
   }
 
-  return { setClock, monthsLeft, redirectFlows, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
+  return { setClock, monthsLeft, redirectFlows, redirectNow, redirectedNow, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 /* ENGINE:END */

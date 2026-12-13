@@ -120,6 +120,64 @@ ok("caso 4 · orçamento: compromisso próprio no IPS, sem prazo de meta", (() =
 const m4 = clone(o4); m4.redirects = [{ id: 31, goalId: 2, goalLabel: "Troca de carro", monthly: M, months: T.eligible(o4, NOW).find((g) => g.id === 2).redirectMonths, after: "aposentadoria", decidedOn: "2026-12-11" }];
 ok("caso 4 · destino “outra meta”: a nova meta recebe o valor nos meses dela", (() => { const r = G.analyze(m4, P.fluxo(m4, P.balanco(m4)), P.balanco(m4), NOW, null).rows.find((x) => x.id === 2); return r.redirectMonths === 25 && r.redirect === M; })());
 ok("caso 4 · ação encerrada aceita o status “cancelada” na normalização", E.normalizeState({ actions: [{ title: "x", status: "cancelada" }] }).actions[0].status === "cancelada");
+
+// ======================= segunda revisão do PR #3 =======================
+const iG = Math.pow(1.03, 1 / 12) - 1, afG = (k) => (Math.pow(1 + iG, k) - 1) / iG;
+const REFORMA = { id: 9, label: "Reforma", kind: "imovel", amount: 100000, year: 2035, priority: "importante", saved: 0, rate: null };
+const fl0 = (st) => P.fluxo(st, P.balanco(st)), bs0 = (st) => P.balanco(st);
+const ipsAt = (st, now) => Y.ipsModel(Y.context(st, now), {}).commitments.map((x) => x.source);
+const incOf = (k) => (RA - 1825.37 * fv(k) * Math.pow(1 + r, n1 - k)) * pay;   // renda tirando k aportes de R$ 1.825,37 a partir de hoje (fórmula fechada)
+
+// ---- revisão salva (49 → 24 aportes restantes): o cenário vigente usa o prazo salvo; R$ 22.204,02 já reservados, data da meta mantida
+const rv = E.normalizeState(Object.assign(E.defaultState(), { redirects: [{ id: 40, goalId: 1, goalLabel: "Faculdade dos filhos", monthly: 1825.37, months: 36, after: "aposentadoria", owner: "planejador", review: "2028-12-11", decidedOn: "2026-12-11", endsOn: "2029-12-01", reviewedOn: "2027-12-11" }] }));
+rv.goals.find((g) => g.id === 1).saved = 22204.02;
+E.setClock(() => LATER);
+const expRv = 22204.02 * Math.pow(1 + iG, 49) + 1825.37 * afG(24) * Math.pow(1 + iG, 25);   // saldo + 24 aportes, rendendo até jan/2032
+ok("revisão · conta independente: R$ 72.989,56 = 60,82% da meta", near(expRv, 72989.56, 0.005) && Math.round(expRv / 120000 * 10000) / 100 === 60.82, expRv.toFixed(4));
+const rvG = G.analyze(rv, fl0(rv), bs0(rv), LATER, null).rows.find((x) => x.id === 1), rvE = T.evaluate(rv, { goalId: 1, monthly: 1825.37, after: "aposentadoria" }, LATER);
+ok("revisão · Objetivos: 24 aportes, R$ 72.989,56 (60,82%)", rvG.redirectMonths === 24 && near(rvG.reachPct * 120000, expRv, 1e-6), (rvG.reachPct * 100).toFixed(4));
+ok("revisão · simulador: o plano vigente usa os 24 aportes salvos e chega ao mesmo valor", rvE.adopted && rvE.adoptedLeft === 24 && rvE.months === 24 && near(rvE.funded, expRv, 1e-6) && near(rvE.fundedPct, rvG.reachPct, 1e-12) && rvE.endLabel === "dez/2029");
+const aposRv = E.analyze(rv, 0).consume.maxSpend;
+ok("revisão · renda marcada como vigente = renda da tela Aposentadoria (e da fórmula fechada com 24 aportes)", near(rvE.scenarios.during.income, aposRv, 1e-6) && near(rvE.vigente.income, aposRv, 1e-6) && Math.abs(rvE.delta) < 1e-6 && near(aposRv, incOf(24), 0.005), aposRv.toFixed(2));
+ok("revisão · a simulação até a data da meta vem à parte, como alternativa (49 aportes, R$ 120.000, renda menor)", rvE.alt && rvE.alt.months === 49 && rvE.alt.endLabel === "jan/2032" && near(rvE.alt.funded, 22204.02 * Math.pow(1 + iG, 49) + 1825.37 * afG(49), 1e-6) && near(rvE.alt.scenario.income, incOf(49), 0.005) && rvE.alt.scenario.income < aposRv - 1, rvE.alt && rvE.alt.scenario.income.toFixed(2));
+ok("revisão · memória de cálculo usa os mesmos 24 aportes e confere com o motor", rvE.memory.k === 24 && near(rvE.memory.during.income, rvE.scenarios.during.income, 0.005) && near(rvE.memory.fvf, afG(24) * Math.pow(1 + iG, 25), 1e-9));
+ok("revisão · prazo salvo além da data da meta: a meta conta só os aportes até a data, igual em Objetivos", (() => { const q = clone(rv); q.redirects[0].endsOn = "2032-07-01"; q.redirects[0].months = 67; const e = T.evaluate(q, { goalId: 1, monthly: 1825.37 }, LATER), g = G.analyze(q, fl0(q), bs0(q), LATER, null).rows.find((x) => x.id === 1); const exp = 22204.02 * Math.pow(1 + iG, 49) + 1825.37 * afG(49); return e.months === 55 && near(e.funded, exp, 1e-6) && near(g.reachPct * 120000, Math.min(120000, exp), 1e-6) && near(e.scenarios.during.income, E.analyze(q, 0).consume.maxSpend, 1e-6); })());
+ok("revisão · sem decisão, a simulação vai até a data da meta e não há alternativa", (() => { const q = clone(rv); q.redirects = []; const e = T.evaluate(q, { goalId: 1, monthly: 1825.37 }, LATER); return e.months === 49 && !e.alt && !e.adopted; })());
+
+// ---- vencimento com retorno à aposentadoria (os 24 aportes terminam em nov/2029; vencimento em 1º/dez/2029)
+const AFTER = new Date(2030, 0, 11, 10);
+rv.commitments = [{ id: 90, text: "Destinar …", kind: "meta", value: 1825.37, freq: "mensal", due: "2029-12-01", owner: "planejador", include: true, source: "redirect:1", review: "2028-12-11" }];
+const rvx = clone(rv); rvx.goals.push(clone(REFORMA));
+E.setClock(() => AFTER);
+ok("vencimento · com retorno: a decisão fica encerrada e não tira mais nada da aposentadoria", (() => { const a = E.redirectNow(rv, rv.redirects[0], AFTER), b = E.redirectNow(rv, rv.redirects[0], LATER); return a.status === "encerrada" && a.out === 0 && !a.toGoal && b.status === "ativa" && b.out === 1825.37; })());
+ok("vencimento · com retorno: o motor volta ao aporte inteiro (renda igual ao plano sem a decisão)", (() => { const q = clone(rv); q.redirects = []; return near(E.analyze(rv, 0).consume.maxSpend, E.analyze(q, 0).consume.maxSpend, 1e-9); })());
+const gA = G.analyze(rv, fl0(rv), bs0(rv), AFTER, null), gL = G.analyze(rv, fl0(rv), bs0(rv), LATER, null);
+ok("vencimento · com retorno: Objetivos libera o valor (R$ 7.000 para a aposentadoria; antes, R$ 5.174,63)", gA.totals.redirected === 0 && gA.totals.retirement === 7000 && gA.rows.find((x) => x.id === 1).redirect === 0 && near(gL.totals.retirement, 7000 - 1825.37, 1e-9));
+ok("vencimento · com retorno: o limite do simulador para outra meta volta ao aporte inteiro", near(T.evaluate(rvx, { goalId: 9, monthly: 99999 }, LATER).maxMonthly, 7000 - 1825.37, 1e-9) && T.evaluate(rvx, { goalId: 9, monthly: 99999 }, AFTER).maxMonthly === 7000);
+ok("vencimento · com retorno: a própria meta aceita nova decisão (a vencida não é mais vigente)", (() => { const e = T.evaluate(rvx, { goalId: 1, monthly: 1000 }, AFTER); return e.ok && !e.adopted && e.maxMonthly === 7000 && e.months === 24 && !e.alt; })());
+ok("vencimento · com retorno: o compromisso sai dos vigentes do IPS; o registro continua na lista", ipsAt(rv, LATER).includes("redirect:1") && !ipsAt(rv, AFTER).includes("redirect:1") && rv.commitments.some((x) => x.source === "redirect:1"));
+ok("vencimento · com retorno: as sugestões do IPS não falam mais em valor redirecionado", (() => { const l = Y.commitments(Y.context(rv, AFTER), {}); return !l.some((x) => x.source === "redirect:1") && l.find((x) => x.source === "aporte_apos").text.replace(/\u00a0/g, " ") === "Manter o aporte mensal de R$ 7.000 para a aposentadoria"; })());
+ok("vencimento · com retorno: excluir a meta depois do vencimento não pede destino (nenhum aviso de decisão órfã)", (() => { const q = clone(rv); q.goals = q.goals.filter((g) => g.id !== 1); return !E.validate(q).warnings.some((w) => w.includes("não existe mais")); })());
+
+// ---- vencimento quando a decisão consumia 100% do aporte
+const JAN32 = new Date(2032, 0, 11, 10);
+const full = E.normalizeState(Object.assign(E.defaultState(), { redirects: [{ id: 41, goalId: 1, goalLabel: "Faculdade dos filhos", monthly: 7000, months: 61, after: "aposentadoria", decidedOn: "2026-12-11" }] }));
+full.goals.push(clone(REFORMA));
+E.setClock(() => NOW);
+ok("100% · antes de vencer: nada sobra para outra meta e a aposentadoria recebe R$ 0", T.evaluate(full, { goalId: 9, monthly: 1000 }, NOW).reason === "sem_aporte" && G.analyze(full, fl0(full), bs0(full), NOW, null).totals.retirement === 0 && !E.validate(full).warnings.some((w) => w.includes("supera o aporte")));
+E.setClock(() => JAN32);
+ok("100% · depois de vencer: o aporte inteiro volta (limite do simulador e Objetivos com R$ 7.000)", E.redirectNow(full, full.redirects[0], JAN32).status === "encerrada" && T.evaluate(full, { goalId: 9, monthly: 99999 }, JAN32).maxMonthly === 7000 && G.analyze(full, fl0(full), bs0(full), JAN32, null).totals.retirement === 7000);
+ok("100% · depois de vencer: o motor volta ao aporte inteiro", (() => { const q = clone(full); q.redirects = []; return near(E.analyze(full, 0).consume.maxSpend, E.analyze(q, 0).consume.maxSpend, 1e-9); })());
+
+// ---- vencimento quando a decisão prevê manter o valor fora da aposentadoria
+const fo = E.normalizeState(Object.assign(E.defaultState(), { redirects: [{ id: 42, goalId: 1, goalLabel: "Faculdade dos filhos", monthly: M, months: 61, after: "fora", decidedOn: "2026-12-11" }] }));
+fo.goals.push(clone(REFORMA));
+fo.commitments = [{ id: 91, text: "Destinar …", kind: "meta", value: M, freq: "mensal", due: "2032-01-01", owner: "cliente", include: true, source: "redirect:1", review: "" }];
+ok("fora · ao vencer, a meta para de receber e o valor segue fora da aposentadoria", (() => { const a = E.redirectNow(fo, fo.redirects[0], JAN32); return a.status === "fora" && near(a.out, M, 1e-9) && !a.toGoal; })());
+ok("fora · o motor trata como valor mantido no orçamento da família (mesma renda)", (() => { const q = clone(fo); q.redirects = [{ id: 43, goalId: 0, goalLabel: "Orçamento da família", monthly: M, months: 0, after: "fora", decidedOn: "2032-01-01", endsOn: "" }]; return near(E.analyze(fo, 0).consume.maxSpend, E.analyze(q, 0).consume.maxSpend, 1e-9); })());
+ok("fora · Objetivos: R$ 1.825,37 seguem fora (orçamento), a aposentadoria fica com R$ 5.174,63 e a meta sem aporte", (() => { const a = G.analyze(fo, fl0(fo), bs0(fo), JAN32, null); return near(a.totals.redirected, M, 1e-9) && near(a.totals.budget, M, 1e-9) && near(a.totals.retirement, 7000 - M, 1e-9) && a.rows.find((x) => x.id === 1).redirect === 0; })());
+ok("fora · o limite do simulador para outra meta continua sem esse valor", near(T.evaluate(fo, { goalId: 9, monthly: 99999 }, JAN32).maxMonthly, 7000 - M, 1e-9));
+ok("fora · o compromisso segue vigente no IPS e passa a falar em orçamento da família", ipsAt(fo, JAN32).includes("redirect:1") && (() => { const c = Y.commitments(Y.context(fo, JAN32), {}).find((x) => x.source === "redirect:1"); return c && c.text.includes("fora da aposentadoria, no orçamento da família") && c.text.includes("recebeu os aportes até jan/2032") && c.due === "" && c.kind === "aporte"; })());
 E.setClock(null);
 
 console.log(fails === 0 ? "\nTODOS OS TESTES PASSARAM" : "\n" + fails + " FALHA(S)");

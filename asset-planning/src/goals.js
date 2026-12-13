@@ -17,9 +17,12 @@ const Goals = (function (E) {
     now = now || new Date();
     const cfg = s.goalsCfg || { realReturn: 3 };
     const inflM = Math.pow(1 + (s.rates.inflation || 0) / 100, 1 / 12);
-    const redirOf = (id) => (s.redirects || []).reduce((t, r) => t + (r.goalId === id && r.monthly > 0 ? r.monthly : 0), 0);
+    // situação de cada decisão no mês corrente: só a decisão "ativa" ainda leva dinheiro à meta; vencida com retorno não tira nada
+    const rn = (s.redirects || []).map((r) => ({ r: r, n: E.redirectNow(s, r, now) }));
+    const activeFor = (id) => rn.filter((x) => x.r.goalId === id && x.n.toGoal).map((x) => x.r);
+    const redirOf = (id) => activeFor(id).reduce((t, r) => t + r.monthly, 0);
     // valor que as decisões de redirecionamento levam à meta até a data dela, em R$ de hoje: os mesmos fluxos que saem da aposentadoria
-    const redirFV = (id, n, i) => (s.redirects || []).filter((r) => r.goalId === id && r.monthly > 0).reduce(function (tot, r) {
+    const redirFV = (id, n, i) => activeFor(id).reduce(function (tot, r) {
       const f = E.redirectFlows(s, r, { now: now }); let v = 0, k = 0;
       for (let t = 0; t < f.goal.length && t < n; t++) if (f.goal[t] > 0) { v += f.goal[t] * Math.pow(1 + i, n - t - 1); k = t + 1; }
       return { fv: tot.fv + v, months: Math.max(tot.months, k) };
@@ -44,7 +47,8 @@ const Goals = (function (E) {
     const ranked = rows.filter((r) => r.valid).sort((a, b) => (PRIO_RANK[a.priority] - PRIO_RANK[b.priority]) || (a.months - b.months) || (a.id - b.id));
     const executed = num(s.cashflow.executed);
     const surplus = fl ? num(fl.surplus) : 0;
-    const redirected = (s.redirects || []).reduce((t, r) => t + (r.monthly > 0 ? r.monthly : 0), 0);   // inclui valor mantido no orçamento
+    const redirected = rn.reduce((t, x) => t + x.n.out, 0);                     // o que sai da aposentadoria agora, inclui o valor mantido fora
+    const budget = rn.reduce((t, x) => t + (x.n.status === "orcamento" || x.n.status === "fora" ? x.n.out : 0), 0);   // fora da aposentadoria, sem meta
     let left = Math.max(0, surplus - executed), required = 0, earmarked = 0;
     ranked.forEach(function (r) {
       required += r.pmt;
@@ -67,7 +71,7 @@ const Goals = (function (E) {
       gap: Math.max(0, required - available), slack: Math.max(0, available - required),
       pool: pool, savedMismatch: bs && totalSaved > pool + 1 ? totalSaved - pool : 0,
       retirementExtra: an && isFinite(an.consume.X) ? an.consume.X : null,
-      redirected: redirected, retirement: Math.max(0, executed - redirected)
+      redirected: redirected, budget: budget, retirement: Math.max(0, executed - redirected)
     };
     return { rows: rows, ranked: ranked, totals: totals };
   }
