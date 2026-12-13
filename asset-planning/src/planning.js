@@ -160,7 +160,7 @@ const Planning = (function (E) {
     const sc = ctx.succession;
     if (sc && sc.monte > 0 && sc.gap > 0) {
       add("liquidez_sucessao", "Prever o caixa para o inventário da família", sc.gap > sc.total * 0.5 ? "alta" : "media", "planejador",
-        "Custos estimados do inventário: " + brl(sc.total) + " (" + pct(sc.totalPct, 1) + " do patrimônio líquido), contra " + brl(sc.liquidOutside) + " de liquidez fora do inventário. Lacuna de caixa imediato: " + brl(sc.gap) + ".",
+        "Custos estimados do inventário: " + brl(sc.total) + " (" + pct(sc.totalPct, 1) + " do monte líquido), contra " + brl(sc.liquidOutside) + " de liquidez fora do inventário. Lacuna imediata de caixa: " + brl(sc.gap) + ".",
         "Confirmar com um advogado o regime de bens, a alíquota do ITCMD no estado e o tipo de inventário, e decidir com o cliente como esse caixa será formado.");
     }
     if (ctx.tauEst != null && ctx.tauEst > 0 && !(s.retTax && s.retTax.on)) {
@@ -215,7 +215,7 @@ const Planning = (function (E) {
       lines: [
         "Material educativo e de apoio ao planejamento financeiro, elaborado com base nas informações fornecidas pelo cliente e nas premissas indicadas. Projeções dependem de premissas e não garantem resultado futuro.",
         "Profissional: " + (p.name || "[preencher]") + (p.cert ? " (" + p.cert + ")" : "") + ". " + cvm,
-        "Escopo do serviço: " + (p.scope || "[preencher]") + ". Remuneração: " + (p.fee || "[preencher]") + ". Conflitos de interesse: " + (p.conflicts || "[preencher; informe 'nenhum conhecido' se for o caso]") + "."
+        "Escopo do serviço: " + (p.scope || "[preencher]") + ". Remuneração: " + (p.fee || "[preencher]") + ". Conflitos de interesse: " + (p.conflicts || "[preencher; informe “nenhum conhecido” se for o caso]") + "."
       ]
     };
   }

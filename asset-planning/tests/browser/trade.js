@@ -38,7 +38,7 @@ const FIXED = new Date(2026, 11, 11, 10, 0, 0).getTime();  // 11/12/2026: a facu
   // memória de cálculo
   await page.click('#tradeMemoryBox summary'); await page.waitForTimeout(200);
   const mem = await txt('#tradeMemory');
-  ok('premissas a um toque: 11%, 5,5%, real 5,21%, fim do mês, poder de compra, consumir, legado R$ 0, meta a 3%', ['11,00%', '5,50%', '5,21%', 'fim de cada mês', 'constantes em poder de compra', 'Consumir a Reserva', 'R$ 0', '3,00%'].every((k) => mem.includes(k)));
+  ok('premissas a um toque: 11%, 5,5%, real 5,21%, fim do mês, poder de compra, consumir, legado R$ 0, meta a 3%', ['11,00%', '5,50%', '5,21%', 'fim de cada mês', 'constantes em poder de compra', 'Consumir a reserva', 'R$ 0', '3,00%'].every((k) => mem.includes(k)));
   ok('memória: meta = 1.825,37 × 65,7402 = 120.000,00; fator de renda 195,8422', mem.includes('65,7402') && mem.includes('R$ 120.000,00') && mem.includes('195,8422'));
   ok('memória: fórmula e motor iguais ao centavo nos três caminhos', mem.includes('R$ 28.959,15') && mem.includes('R$ 27.577,58') && mem.includes('R$ 25.086,80') && mem.includes('Conferido'));
 

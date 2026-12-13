@@ -96,7 +96,7 @@ const Engine = (function () {
       meeting: { date: "", participants: "", purpose: "", docs: { extratos: false, irpf: false, dividas: false, apolices: false, previdencia: false, imoveis: false, despesas: false, testamento: false },
         seen: { open: false, diag: false, obj: false, cx: false, prot: false, apos: false, succ: false, irm: false, ira: false, pgbl: false, syn: false, plan: false, ips: false } },
       risk: { tolerance: "", drawdown: 20, notes: "" },
-      ips: { status: "rascunho", acceptedOn: "", acceptedVersion: 0, reviewMonths: 12, coverageMin: 90, reserveMonths: null, drawdownTrigger: 20, spendCut: 10, events: "Mudança de emprego ou de renda; nascimento ou saída de dependente; herança, venda ou compra relevante de bens; separação ou falecimento; mudança relevante na legislação tributária.", profileDate: "", investmentPolicy: "", notes: "" },
+      ips: { status: "rascunho", acceptedOn: "", acceptedVersion: 0, reviewMonths: 12, coverageMin: 90, reserveMonths: null, drawdownTrigger: 20, spendCut: 10, events: "mudança de emprego ou de renda; nascimento ou saída de dependente; herança, venda ou compra relevante de bens; separação ou falecimento; mudança relevante na legislação tributária.", profileDate: "", investmentPolicy: "", notes: "" },
       commitments: [],
       redirects: [],
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },

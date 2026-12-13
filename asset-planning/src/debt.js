@@ -132,7 +132,7 @@ const Debt = (function () {
       steps.push({ key: key, label: label, amount: amount, months: months, start: months === null ? null : cursor, end: months === null ? null : cursor + months, note: note, done: amount <= 0 });
       if (months !== null) cursor += months;
     };
-    add("reserva", "Completar a reserva de contingência", Math.max(0, num(p.reserveGap)), "Antes de acelerar dívidas: reserva protege contra novas dívidas caras.");
+    add("reserva", "Completar a reserva de contingência", Math.max(0, num(p.reserveGap)), "Antes de acelerar a quitação: a reserva protege contra novas dívidas caras.");
     add("dividas", "Quitar dívidas com CET acima do retorno líquido", debtAmt, debts.length ? debts.map((d) => d.label || "Dívida").join(", ") : "Nenhuma dívida acima do retorno líquido esperado.");
     return { surplus: surplus, steps: steps, freeAfter: surplus > 0 ? cursor : null, nextUses: "Depois dessas etapas, o superávit liberado financia as metas e a aposentadoria." };
   }

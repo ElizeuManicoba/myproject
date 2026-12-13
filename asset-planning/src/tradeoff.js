@@ -1,5 +1,5 @@
 /* TRADEOFF:BEGIN — financiar uma meta com parte do aporte da aposentadoria. Puro, sem DOM.
-   Pergunta: se parte do aporte mensal da aposentadoria for para uma meta, quanto a família junta, quanto continua indo para a
+   Pergunta: se parte do aporte mensal da aposentadoria for para uma meta, quanto a família acumula, quanto continua indo para a
    aposentadoria e como muda a renda mensal sustentável (estratégia Consumir a Reserva), em R$ de hoje.
    O "plano vigente" é o estado como está; a comparação parte do plano sem redirecionamento para a meta escolhida. */
 const Tradeoff = (function (E, G) {
@@ -136,7 +136,7 @@ const Tradeoff = (function (E, G) {
   function sentence(ev) {
     if (!ev || !ev.ok) return "";
     const g = ev.goal, m = brl(ev.monthly);
-    let t = "Vamos destinar " + m + " por mês do aporte da aposentadoria à meta “" + g.label + "” durante " + ev.months + " meses, até " + ev.endLabel + ", para juntar " + brl(ev.funded) + " em valores de hoje" + (ev.endLabel !== g.endLabel ? " em " + g.endLabel : "");
+    let t = "Vamos destinar " + m + " por mês do aporte da aposentadoria à meta “" + g.label + "” durante " + ev.months + " meses, até " + ev.endLabel + ", para acumular " + brl(ev.funded) + " em valores de hoje" + (ev.endLabel !== g.endLabel ? " em " + g.endLabel : "");
     t += ev.shortfall > 0.5 ? " (faltariam " + brl(ev.shortfall) + " para os " + brl(g.amount) + " da meta)." : ev.excess > 0.5 ? " (" + brl(ev.excess) + " acima da meta)." : ".";
     if (ev.monthsAfter <= 0) t += " A meta vence depois da aposentadoria, então o valor sai do aporte até a aposentadoria.";
     else t += ev.after === "aposentadoria"

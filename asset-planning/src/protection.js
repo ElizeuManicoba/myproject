@@ -19,7 +19,7 @@ const Protection = (function () {
     return "crit";
   }
 
-  /* Método da necessidade (needs analysis): soma o que a família precisaria ter, desconta o que já existe.
+  /* Método das necessidades (needs analysis): soma o que a família precisaria ter, desconta o que já existe.
      Valores em R$ de hoje; renda convertida a valor presente à taxa real informada.
      ctx = { fl, bs, goals (resultado de Goals.analyze, opcional) } */
   function analyze(s, ctx) {

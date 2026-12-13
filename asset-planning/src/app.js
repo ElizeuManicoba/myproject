@@ -431,7 +431,7 @@
     const purposeNames = { reserva: "Reserva", aposentadoria: "Aposentadoria", objetivos: "Outros objetivos", uso: "Bens de uso", negocio: "Negócio", outro: "Outro" };
     const purposeItems = Object.keys(bs.byPurpose).filter((k) => bs.byPurpose[k] > 0).map((k) => ({ label: purposeNames[k], value: bs.byPurpose[k], color: s1 }));
     $("bsResult").innerHTML =
-      '<div class="kpi-row" style="margin-bottom:14px">' + tileHTML("Patrimônio total", money(bs.net), "Ativos − passivos") + tileHTML("Patrimônio financeiro", money(bs.financial), "Exclui bens ilíquidos") + tileHTML("Líquido disponível", money(bs.available), "Liquidez imediata e curta − dívidas dos próximos 12 meses") + tileHTML("Para a aposentadoria", money(bs.retirementFin), "Ativos financeiros com essa finalidade") + "</div>" +
+      '<div class="kpi-row" style="margin-bottom:14px">' + tileHTML("Patrimônio líquido", money(bs.net), "Ativos − passivos") + tileHTML("Patrimônio financeiro", money(bs.financial), "Exclui bens ilíquidos") + tileHTML("Líquido disponível", money(bs.available), "Liquidez imediata e curta − dívidas dos próximos 12 meses") + tileHTML("Para a aposentadoria", money(bs.retirementFin), "Ativos financeiros com essa finalidade") + "</div>" +
       '<div class="two-col"><div class="panel"><h3>Por liquidez</h3>' + stackBar([{ label: "Imediata", value: bs.byLiq.imediata, color: s1 }, { label: "Curta", value: bs.byLiq.curta, color: s3 }, { label: "Longa", value: bs.byLiq.longa, color: s2 }, { label: "Ilíquida", value: bs.byLiq.iliquida, color: grey }]) + "</div>" +
       '<div class="panel"><h3>Por finalidade</h3>' + (purposeItems.length ? miniBarPanelHTML("", purposeItems) : '<div class="empty-note">Sem ativos cadastrados.</div>') + "</div></div>";
 
@@ -593,7 +593,7 @@
     const cell = (inc) => { const cov = D > 0 ? inc / D : null; return "<b>" + money(inc) + "/mês</b>" + (cov == null ? "" : '<br><small>' + Math.round(cov * 100) + "% da renda desejada</small>"); };
     const up = (d) => !isFinite(d.X) ? "Inviável com estas premissas" : d.X <= 0.5 ? "Não é preciso: o aporte atual já sustenta a renda desejada" : "Aportar <b>" + money(ex + d.X) + "/mês</b> (+" + money(d.X) + ")<br><small>sustenta " + money(D) + "/mês, 100% da renda desejada</small>";
     $("aporteChoices").innerHTML = '<div class="sens-wrap"><h4>O que muda com o seu aporte</h4><p class="lead">Renda mensal sustentável na aposentadoria, em R$ de hoje, para cada decisão sobre o aporte de hoje até os ' + state.profile.retireAge + " anos." + (red > 0 ? " O aporte atual já considera " + money(red) + "/mês destinados a metas, conforme as decisões registradas." : "") + "</p>" +
-      '<div class="table-scroll"><table class="sens choices"><thead><tr><th class="l">Escolha</th><th class="l">Consumir a Reserva</th><th class="l">Preservar a Reserva</th></tr></thead><tbody>' +
+      '<div class="table-scroll"><table class="sens choices"><thead><tr><th class="l">Escolha</th><th class="l">Consumir a reserva</th><th class="l">Preservar a reserva</th></tr></thead><tbody>' +
       '<tr class="base"><td class="l"><b>Manter o aporte atual</b><br><small>' + money(ex) + "/mês</small></td><td class=\"l\">" + cell(an.consume.maxSpend) + '</td><td class="l">' + cell(an.preserve.maxSpend) + "</td></tr>" +
       '<tr><td class="l"><b>Aumentar o aporte</b><br><small>o necessário para a renda desejada</small></td><td class="l">' + up(an.consume) + '</td><td class="l">' + up(an.preserve) + "</td></tr>" +
       '<tr><td class="l"><b>Parar de aportar</b><br><small>R$ 0/mês a partir de hoje</small></td><td class="l">' + cell(aStop.consume.maxSpend) + '</td><td class="l">' + cell(aStop.preserve.maxSpend) + "</td></tr>" +
@@ -612,10 +612,10 @@
   function renderMiniBars(an) {
     const s1 = cssVar("--series-1"), s2 = cssVar("--series-2");
     $("miniBarSection").innerHTML =
-      '<div class="mbs-head"><h4>Comparação rápida entre estratégias</h4><div class="mbs-legend"><span class="li"><span class="sw" style="background:' + s1 + '"></span>Consumir Reserva</span><span class="li"><span class="sw" style="background:' + s2 + '"></span>Preservar Reserva</span></div></div>' +
+      '<div class="mbs-head"><h4>Comparação rápida entre estratégias</h4><div class="mbs-legend"><span class="li"><span class="sw" style="background:' + s1 + '"></span>Consumir reserva</span><span class="li"><span class="sw" style="background:' + s2 + '"></span>Preservar reserva</span></div></div>' +
       '<div class="mini-bar-grid">' +
-      miniBarPanelHTML("Aporte mensal adicional necessário", [{ label: "Consumir Reserva", value: an.consume.X, color: s1 }, { label: "Preservar Reserva", value: an.preserve.X, color: s2 }]) +
-      miniBarPanelHTML("Ou aporte único hoje", [{ label: "Consumir Reserva", value: an.consume.L, color: s1 }, { label: "Preservar Reserva", value: an.preserve.L, color: s2 }]) +
+      miniBarPanelHTML("Aporte mensal adicional necessário", [{ label: "Consumir reserva", value: an.consume.X, color: s1 }, { label: "Preservar reserva", value: an.preserve.X, color: s2 }]) +
+      miniBarPanelHTML("Ou aporte único hoje", [{ label: "Consumir reserva", value: an.consume.L, color: s1 }, { label: "Preservar reserva", value: an.preserve.L, color: s2 }]) +
       "</div>";
   }
 
@@ -649,9 +649,9 @@
     const ds = [
       { label: "Plano atual (aporte de " + money(state.cashflow.executed) + "/mês)", data: pa.current.map((pt) => Math.max(0, pt.bal)), borderColor: grey, backgroundColor: (c) => vGradient(c.chart.ctx, c.chart.chartArea, greyFill), borderDash: [5, 3], borderWidth: 2, pointRadius: 0, fill: "origin", tension: 0.15 },
       { label: "Déficit", data: pa.current.map((pt) => Math.min(0, pt.bal)), borderColor: crit, backgroundColor: critW, borderWidth: 2, pointRadius: 0, fill: "origin", tension: 0.15 },
-      { label: "Plano: Consumir Reserva", data: pa.consume.map((pt) => pt.bal), borderColor: s1, backgroundColor: (c) => vGradient(c.chart.ctx, c.chart.chartArea, s1w), borderWidth: 2.5, pointRadius: 0, fill: "origin", tension: 0.15 }
+      { label: "Plano: Consumir reserva", data: pa.consume.map((pt) => pt.bal), borderColor: s1, backgroundColor: (c) => vGradient(c.chart.ctx, c.chart.chartArea, s1w), borderWidth: 2.5, pointRadius: 0, fill: "origin", tension: 0.15 }
     ];
-    if (!infeasibleP) ds.push({ label: "Plano: Preservar Reserva", data: pa.preserve.map((pt) => pt.bal), borderColor: s2, backgroundColor: (c) => vGradient(c.chart.ctx, c.chart.chartArea, s2w), borderWidth: 2.5, pointRadius: 0, fill: "origin", tension: 0.15 });
+    if (!infeasibleP) ds.push({ label: "Plano: Preservar reserva", data: pa.preserve.map((pt) => pt.bal), borderColor: s2, backgroundColor: (c) => vGradient(c.chart.ctx, c.chart.chartArea, s2w), borderWidth: 2.5, pointRadius: 0, fill: "origin", tension: 0.15 });
     mount("main", "mainChart", {
       type: "line", data: { labels, datasets: ds },
       options: {
@@ -674,7 +674,7 @@
     const neg = (v) => (Math.round(v) < 0 ? "negative" : "");
     $("ledgerTable").innerHTML = "<thead><tr><th>Ano</th><th>Idade</th><th>Saldo início (nominal)</th><th>Entradas no ano</th><th>Saídas no ano</th><th>Saldo fim (nominal)</th><th>Saldo fim (R$ de hoje)</th></tr></thead><tbody>" +
       rows.map((r) => '<tr class="' + (r.isRetireYear ? "retire-row" : "") + '"><td>' + r.year + "</td><td>" + r.age + '</td><td class="' + neg(r.startNom) + '">' + money(r.startNom) + '</td><td class="muted">' + (r.inflow ? money(r.inflow) : "—") + '</td><td class="muted">' + (r.outflow ? money(-r.outflow) : "—") + '</td><td class="' + neg(r.endNom) + '">' + money(r.endNom) + '</td><td class="' + neg(r.endReal) + '">' + money(r.endReal) + "</td></tr>").join("") + "</tbody>";
-    const last = rows[rows.length - 1], label = scen === "consume" ? "Plano Consumir Reserva" : scen === "preserve" ? "Plano Preservar Reserva" : "plano atual, mantendo o aporte de " + money(state.cashflow.executed) + "/mês, sem aporte adicional";
+    const last = rows[rows.length - 1], label = scen === "consume" ? "Plano Consumir reserva" : scen === "preserve" ? "Plano Preservar reserva" : "plano atual, mantendo o aporte de " + money(state.cashflow.executed) + "/mês, sem aporte adicional";
     $("ledgerNote").innerHTML = "Cenário exibido: <b>" + label + "</b>. " + (state.cashflow.escalate ? "Aportes, retiradas e eventos são reajustados pela inflação (poder de compra constante). " : "Aportes, retiradas e eventos ficam fixos em R$ nominais: o poder de compra encolhe com o tempo. ") +
       (an.P.tau > 0 ? "As saídas na aposentadoria incluem o IR estimado sobre os saques (" + pct1(an.P.tau * 100) + "). " : "") + "Saldo final aos " + last.age + " anos: " + money(last.endNom) + " nominais (" + money(last.endReal) + " em R$ de hoje).";
   }
@@ -730,8 +730,8 @@
 
     const an = Engine.analyze(state, 0);
     $("strategyCards").innerHTML =
-      strategyCardHTML("Consumir a Reserva", iconConsume, "Gasta o patrimônio financeiro até " + p.horizonAge + " anos" + (c.minLegacy > 0 ? ", deixando " + money(c.minLegacy) : ""), an.consume, an) +
-      strategyCardHTML("Preservar a Reserva", iconPreserve, "Vive do retorno real; o valor real da reserva é mantido", an.preserve, an);
+      strategyCardHTML("Consumir a reserva", iconConsume, "Gasta o patrimônio financeiro até os " + p.horizonAge + " anos" + (c.minLegacy > 0 ? ", deixando " + money(c.minLegacy) : ""), an.consume, an) +
+      strategyCardHTML("Preservar a reserva", iconPreserve, "Vive do retorno real; o valor real da reserva é mantido", an.preserve, an);
     renderAporteChoices(an);
     renderMiniBars(an);
     renderSensitivity(); renderStress(); renderPhases(); renderTax(); renderMc(an);
@@ -773,7 +773,7 @@
     const vig = state.irpf.vig, T = Irpf.TAX[vig].annual, m = state.irpf.anual;
     const inp = { rend: nn(m.rend), irrf: nn(m.irrf), inss: nn(m.inss), dep: Math.floor(nn(m.dep)), instr: nn(m.instr), med: nn(m.med), outras: nn(m.outras), aporte: m.aporte == null ? null : nn(m.aporte) };
     $("depHintA").textContent = money2(T.dep) + " de dedução por dependente ao ano.";
-    $("instrHint").textContent = "Limite de " + money2(T.educationLimit) + " por pessoa (titular + dependentes): teto de " + money2((1 + inp.dep) * T.educationLimit) + ".";
+    $("instrHint").textContent = "Limite anual de " + money2(T.educationLimit) + " por pessoa (titular e cada dependente); teto total de " + money2((1 + inp.dep) * T.educationLimit) + ".";
     $("aporteHint").textContent = "Em branco: usa o teto de " + Math.round(T.pgblRate * 100) + "% dos rendimentos tributáveis (" + money2(inp.rend * T.pgblRate) + ").";
     const a = Irpf.annual(inp, vig), f = a.flags;
     let b = "";
@@ -851,7 +851,7 @@
     const y = Math.floor(m / 12), r = Math.round(m - y * 12);
     return (y ? y + (y === 1 ? " ano" : " anos") : "") + (y && r ? " e " : "") + (r ? r + (r === 1 ? " mês" : " meses") : "");
   };
-  const ymLabel = (months) => { const d = new Date(); d.setMonth(d.getMonth() + Math.round(months)); return d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(" de ", "/"); };
+  const ymLabel = (months) => { const d = new Date(); d.setMonth(d.getMonth() + Math.round(months)); return d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(".", "").replace(" de ", "/"); };
   const signed = (v, f) => (Math.abs(v) < 1e-9 ? "—" : (v > 0 ? "+" : "−") + f(Math.abs(v)));
   const altNetOf = () => (state.debtPlan.altReturn != null ? state.debtPlan.altReturn : state.rates.nominal * 0.85);
   const taxOf = () => Irpf.withdrawalTax(state.taxRows, state.irpf.vig, state.retTax.manual);
@@ -873,7 +873,7 @@
     $("objKpis").innerHTML =
       tileHTML("Metas ativas", g.ranked.length, money(T.amount) + " em valor de hoje") +
       tileHTML("Aporte necessário", money(T.required) + "/mês", "para financiar todas as metas") +
-      tileHTML("Livre após a aposentadoria", money(T.available) + "/mês", "superávit " + money(T.surplus) + (T.redirected > 0 ? " − aporte que fica na aposentadoria " + money(T.retirement) + (T.budget > 0.5 ? " − mantido no orçamento da família " + money(T.budget) : "") : " − aporte atual " + money(T.executed))) +
+      tileHTML("Livre após o aporte da aposentadoria", money(T.available) + "/mês", "superávit " + money(T.surplus) + (T.redirected > 0 ? " − aporte que fica na aposentadoria " + money(T.retirement) + (T.budget > 0.5 ? " − mantido no orçamento da família " + money(T.budget) : "") : " − aporte atual " + money(T.executed))) +
       (T.gap > 0 ? tileHTML("Falta por mês", money(T.gap), "recursos livres menores que o necessário", "neg") : tileHTML("Folga por mês", money(T.slack), "depois de financiar as metas"));
 
     const order = g.ranked.concat(g.rows.filter((r) => !r.valid));
@@ -922,7 +922,7 @@
     const cand = g.ranked.find((r) => !r.overdue && r.need > 0 && r.alloc < r.pmt - 0.5 && !activeFor(r.id));
     if (an && T.executed - T.redirected > 0.5 && cand) {
       const ev = Tradeoff.evaluate(state, { goalId: cand.id, monthly: Tradeoff.eligible(state, new Date()).find((x) => x.id === cand.id).pmt, after: "aposentadoria" }, new Date());
-      if (ev.ok) notes.push("<b>Usar parte do aporte da aposentadoria.</b> Destinar " + money(ev.monthly) + "/mês a “" + esc(cand.label) + "” por " + ev.months + " meses junta " + money(ev.funded) + ". Se o aporte voltar depois, a renda projetada na aposentadoria cai " + money(Math.abs(ev.scenarios.during.income - ev.scenarios.none.income)) + "/mês; se o valor nunca voltar, cai " + money(Math.abs(ev.scenarios.keep.income - ev.scenarios.none.income)) + '/mês. <button class="btn-small" type="button" data-go="trade">Experimentar valores</button>');
+      if (ev.ok) notes.push("<b>Usar parte do aporte da aposentadoria.</b> Destinar " + money(ev.monthly) + "/mês a “" + esc(cand.label) + "” por " + ev.months + " meses acumula " + money(ev.funded) + ". Se o aporte voltar depois, a renda projetada na aposentadoria cai " + money(Math.abs(ev.scenarios.during.income - ev.scenarios.none.income)) + "/mês; se o valor nunca voltar, cai " + money(Math.abs(ev.scenarios.keep.income - ev.scenarios.none.income)) + '/mês. <button class="btn-small" type="button" data-go="trade">Experimentar valores</button>');
     }
     if (T.redirected > 0) notes.push("<b>Decisões vigentes.</b> " + liveRedirects().map(redirectLine).join("; ") + '. <button class="btn-small" type="button" data-go="trade">Rever</button>');
     if (T.retirementExtra > 0) notes.push("<b>Aposentadoria.</b> Mesmo sem as metas, o plano de aposentadoria ainda pede " + money(T.retirementExtra) + "/mês adicionais para fechar o objetivo.");
@@ -1091,10 +1091,10 @@
       "<li>Retorno nominal líquido de <b>" + pct2(M.nominal) + "</b> a.a. e inflação de <b>" + pct2(M.inflation) + "</b> a.a. → retorno real (Fisher) de <b>" + pct2(M.rrAcc * 100) + "</b> a.a. = <b>" + fmtD(M.rA * 100, 4) + "%</b> ao mês" + (M.differentiate ? "; após a aposentadoria, " + pct2(M.rrPost * 100) + " a.a. = " + fmtD(M.rP * 100, 4) + "% ao mês" : "") + ".</li>" +
       "<li>Aportes no <b>fim de cada mês</b>, " + (state.cashflow.escalate ? "<b>constantes em poder de compra</b> (reajustados pela inflação)" : "<b>fixos em R$ nominais</b>: cada parcela vale (1 + inflação)<sup>−t</sup> em R$ de hoje") + ". O valor que sai da aposentadoria é, mês a mês e em poder de compra, o mesmo que entra na meta. Todos os valores em <b>R$ de hoje</b>.</li>" +
       "<li>Patrimônio para a aposentadoria hoje: <b>" + money(M.liquid) + "</b>. Aporte mensal: <b>" + money(M.executed) + "</b>" + (ev.otherRedirects > 0 ? " (dos quais " + money(ev.otherRedirects) + " já vão para outras metas)" : "") + ".</li>" +
-      "<li>Estratégia <b>Consumir a Reserva</b>: renda constante dos " + p.retireAge + " aos " + p.horizonAge + " anos (" + M.nR + " meses), deixando <b>" + money(M.legacy) + "</b> de legado financeiro.</li>" +
+      "<li>Estratégia <b>Consumir a reserva</b>: renda constante dos " + p.retireAge + " aos " + p.horizonAge + " anos (" + M.nR + " meses), deixando <b>" + money(M.legacy) + "</b> de legado financeiro.</li>" +
       "<li>Meta “" + esc(g.label) + "”: " + money(g.amount) + " em " + g.endLabel + " (" + g.months + " meses), já reservado " + money(g.saved) + ", retorno real de <b>" + pct2(g.rate) + "</b> a.a. = " + fmtD(g.i * 100, 4) + "% ao mês.</li>" +
       (M.simple ? "" : "<li>O plano tem " + esc(M.reasons.join(", ")) + ": a renda vem da simulação mês a mês do motor; a fórmula fechada abaixo serve só de referência.</li>") + "</ul>";
-    h += '<div class="keep"><div class="mem-h">Quanto a meta junta</div><div class="mem-f">' + (M.escalate ? "Valor na data = já reservado × (1 + i)<sup>n</sup> + aporte × [(1 + i)<sup>k</sup> − 1] ÷ i" + (g.months > ev.months ? " × (1 + i)<sup>n−k</sup>" : "") : "Valor na data = já reservado × (1 + i)<sup>n</sup> + Σ aporte × (1 + inflação)<sup>−t</sup> × (1 + i)<sup>n−t</sup>, para t = 1 … k") + "<br>k = " + ev.months + " aportes" + (g.months > ev.months ? " (" + (ev.adopted ? "prazo salvo na decisão, até " + ev.endLabel : "até a aposentadoria") + "; a meta vence " + (g.months - ev.months) + " meses depois e o dinheiro segue rendendo)" : g.months < ev.months ? " (o prazo salvo vai até " + ev.endLabel + ", depois da data da meta: entram na conta os " + g.months + " aportes até " + g.endLabel + ")" : "") + "; n = " + g.months + " meses até a meta<br>= " + money(M.saved) + " × " + f4(Math.pow(1 + g.i, g.months)) + " + " + money2(ev.monthly) + " × " + f4(M.fvf) + " = <b>" + money2(ev.funded) + "</b>" +
+    h += '<div class="keep"><div class="mem-h">Quanto a meta acumula</div><div class="mem-f">' + (M.escalate ? "Valor na data = já reservado × (1 + i)<sup>n</sup> + aporte × [(1 + i)<sup>k</sup> − 1] ÷ i" + (g.months > ev.months ? " × (1 + i)<sup>n−k</sup>" : "") : "Valor na data = já reservado × (1 + i)<sup>n</sup> + Σ aporte × (1 + inflação)<sup>−t</sup> × (1 + i)<sup>n−t</sup>, para t = 1 … k") + "<br>k = " + ev.months + " aportes" + (g.months > ev.months ? " (" + (ev.adopted ? "prazo salvo na decisão, até " + ev.endLabel : "até a aposentadoria") + "; a meta vence " + (g.months - ev.months) + " meses depois e o dinheiro segue rendendo)" : g.months < ev.months ? " (o prazo salvo vai até " + ev.endLabel + ", depois da data da meta: entram na conta os " + g.months + " aportes até " + g.endLabel + ")" : "") + "; n = " + g.months + " meses até a meta<br>= " + money(M.saved) + " × " + f4(Math.pow(1 + g.i, g.months)) + " + " + money2(ev.monthly) + " × " + f4(M.fvf) + " = <b>" + money2(ev.funded) + "</b>" +
       (ev.pmt > 0 ? "<br>Valor que fecha a meta" + (ev.months !== g.redirectMonths ? " em " + mesesL(ev.months) : "") + ": (" + money(g.amount) + " − " + money(M.fvSaved) + ") ÷ " + f4(M.fvf) + " = <b>" + money2(ev.pmt) + "/mês</b>" : "") + "</div></div>";
     h += '<div class="mem-h">Quanto a aposentadoria recebe e quanto rende</div><div class="mem-f">Reserva aos ' + p.retireAge + " = patrimônio × (1 + r)<sup>" + M.n1 + "</sup> + Σ aporte do mês t × (1 + r)<sup>" + M.n1 + "−t</sup><br>Renda mensal = (reserva − legado ÷ (1 + r)<sup>" + M.nR + "</sup>) ÷ fator de renda; fator de renda = [1 − (1 + r)<sup>−" + M.nR + "</sup>] ÷ r = <b>" + f4(M.annuity) + "</b><br>(1 + r)<sup>" + M.n1 + "</sup> = " + f4(M.grow) + "</div>";
     h += '<div class="table-scroll keep" style="margin-top:8px"><table class="mem-table"><thead><tr><th>Conta</th>' + rows.map((r) => "<th>" + r[1] + "</th>").join("") + "</tr></thead><tbody>" +
@@ -1189,7 +1189,7 @@
     state.actions = state.actions.filter((x) => x.source !== src).concat([act]);
     const memo = { id: rowSeq++, title: "Financiar “" + g.label + "” com parte do aporte da aposentadoria", frame: "planejamento",
       problem: ("Juntar " + money(g.amount) + " (R$ de hoje) para “" + g.label + "” até " + g.endLabel + " (" + g.months + " meses). O valor que fecha a meta é " + money(g.pmt) + "/mês" + (g.afterRetire ? ", com " + ev.months + " aportes até a aposentadoria" : "") + "." + (meta.origin ? " " + meta.origin : "")).slice(0, 2000),
-      evidence: "Simulação de " + fdateBR(iso) + ", estratégia Consumir a Reserva, em R$ de hoje. Sem redirecionar: " + sc(base) + ", reserva de " + money(base.reserve) + " aos " + state.profile.retireAge + " anos.",
+      evidence: "Simulação de " + fdateBR(iso) + ", estratégia Consumir a reserva, em R$ de hoje. Sem redirecionar: " + sc(base) + ", reserva de " + money(base.reserve) + " aos " + state.profile.retireAge + " anos.",
       alternatives: "A) Não redirecionar: " + sc(base) + "; a meta depende de outros recursos.\nB) " + money(red.monthly) + "/mês durante " + red.months + " meses e depois o aporte volta: " + sc(S.during) + ".\nC) " + money(red.monthly) + "/mês até a aposentadoria: " + sc(S.keep) + ".",
       chosen: ((red.after === "fora" ? "C" : "B") + ". " + Tradeoff.sentence(ev) + (red.words ? "\nNas palavras do cliente: “" + red.words + "”" : "")).slice(0, 2000),
       assumptions: "Retorno nominal de " + pct1(state.rates.nominal) + " a.a. e inflação de " + pct1(state.rates.inflation) + " a.a. (real de " + pct2(ev.memory.rrAcc * 100) + " a.a.); meta a " + pct1(g.rate) + " real a.a.; aportes no fim do mês, " + (state.cashflow.escalate ? "constantes em poder de compra" : "fixos em R$ nominais (o valor que sai da aposentadoria e o que entra na meta perdem o mesmo poder de compra)") + "; renda até os " + state.profile.horizonAge + " anos com legado de " + money(state.cashflow.minLegacy) + ".",
@@ -1293,7 +1293,7 @@
       syncDecisionDocs(nr, "");
     }
     const opts = "A) Voltar para a aposentadoria: renda de " + money(income.aposentadoria) + "/mês.\nB) Passar para outra meta" + (target ? " (“" + target.label + "”): renda de " + money(income.meta) + "/mês." : ": não havia outra meta disponível.") + "\nC) Manter no orçamento da família: renda de " + money(income.fora) + "/mês.";
-    state.memos.push({ id: rowSeq++, title: ("Destino do aporte após excluir “" + lbl + "”").slice(0, 160), frame: "planejamento", problem: ("A meta “" + lbl + "” foi excluída em " + fdateBR(iso) + " com uma decisão vigente de " + money(r.monthly) + "/mês do aporte da aposentadoria.").slice(0, 2000), evidence: "Renda projetada em R$ de hoje, estratégia Consumir a Reserva.", alternatives: opts, chosen: (choice === "meta" ? "B" : choice === "fora" ? "C" : "A") + ". " + dest.charAt(0).toUpperCase() + dest.slice(1) + ".", assumptions: "Mesmas premissas do plano vigente.", risks: "", inaction: "Sem escolha, o valor continuaria saindo da aposentadoria sem destino definido.", owner: label(L_OWNER, r.owner), review: fdateBR(r.review), actionId: 0 });
+    state.memos.push({ id: rowSeq++, title: ("Destino do aporte após excluir “" + lbl + "”").slice(0, 160), frame: "planejamento", problem: ("A meta “" + lbl + "” foi excluída em " + fdateBR(iso) + " com uma decisão vigente de " + money(r.monthly) + "/mês do aporte da aposentadoria.").slice(0, 2000), evidence: "Renda projetada em R$ de hoje, estratégia Consumir a reserva.", alternatives: opts, chosen: (choice === "meta" ? "B" : choice === "fora" ? "C" : "A") + ". " + dest.charAt(0).toUpperCase() + dest.slice(1) + ".", assumptions: "Mesmas premissas do plano vigente.", risks: "", inaction: "Sem escolha, o valor continuaria saindo da aposentadoria sem destino definido.", owner: label(L_OWNER, r.owner), review: fdateBR(r.review), actionId: 0 });
     goalDel.goalId = null; goalDel.choice = "aposentadoria"; goalDel.target = null; trade.sig = ""; trade.formSig = "";
     ["goals", "actions", "memos", "commitments"].forEach(renderCards);
     saveNow(); renderAll();
@@ -1350,7 +1350,7 @@
   function renderCx() {
     const bs = Planning.balanco(state), fl = Planning.fluxo(state, bs), rs = Planning.reserva(state, fl, bs);
     const liabs = state.diag.bsLiabilities.filter((l) => l.balance > 0), extra = state.debtPlan.extra, altNet = altNetOf();
-    $("altHint").textContent = "% a.a. nominal, já líquido de IR e custos. Em branco: usa 85% do retorno nominal das premissas (" + pct1(state.rates.nominal * 0.85) + ").";
+    $("altHint").textContent = "% a.a. nominal, já líquido de IR e custos. Em branco: usa 85% do retorno nominal das premissas, desconto conservador (" + pct1(state.rates.nominal * 0.85) + ").";
     $("cxBanner").innerHTML = liabs.length ? "" : '<div class="banner info">Nenhuma dívida com saldo cadastrada. Cadastre os passivos na aba Diagnóstico para comparar estratégias.</div>';
     const cmp = Debt.compare(liabs, extra), base = cmp.none, chk = Debt.consistency(liabs);
 
@@ -1373,7 +1373,7 @@
     if (fl.surplus > 0 && total > 0) {
       casHtml += '<div class="tl-bar">' + cas.steps.filter((x) => x.months).map((x) => '<span title="' + esc(x.label) + '" style="width:' + x.months / total * 100 + "%;background:" + (x.key === "reserva" ? s1 : s2) + '"></span>').join("") + '</div><div class="tl-legend"><span class="li"><span class="sw" style="background:' + s1 + '"></span>Reserva</span><span class="li"><span class="sw" style="background:' + s2 + '"></span>Dívidas caras</span></div>';
     }
-    casHtml += '<div class="ind-meta" style="margin-top:10px">Prazos aproximados: dividem o valor de cada etapa pelo superávit, sem juros sobre os saldos. Dívida cara = CET acima do retorno líquido da alternativa (' + pct1(altNet) + " a.a.). O aporte atual da aposentadoria (" + money(state.cashflow.executed) + "/mês) faz parte desse superávit: redirecioná-lo é uma decisão, não um automático.</div></div>";
+    casHtml += '<div class="ind-meta" style="margin-top:10px">Prazos aproximados: dividem o valor de cada etapa pelo superávit, sem juros sobre os saldos. Dívida cara = CET acima do retorno líquido da alternativa (' + pct1(altNet) + " a.a.). O aporte atual da aposentadoria (" + money(state.cashflow.executed) + "/mês) faz parte desse superávit: redirecioná-lo é uma decisão, não algo automático.</div></div>";
     $("cxCascade").innerHTML = casHtml;
 
     // tabela de dívidas
@@ -1593,14 +1593,14 @@
       irRow("<b>Monte-mor líquido</b>", "<b>" + money(r.monte) + "</b>") +
       (r.community ? irRow("(−) Meação do cônjuge <small>(" + Succession.REGIME_LABEL[c.regime].toLowerCase() + (c.regime === "comunhao_parcial" ? ", " + pct1(c.commonPct) + " em comum" : "") + ")</small>", "−" + money(r.meacao)) : irRow("Meação do cônjuge <small>(" + (c.spouse ? Succession.REGIME_LABEL[c.regime].toLowerCase() : "sem cônjuge") + ")</small>", money(0))) +
       irRow("Base de cálculo do ITCMD", money(r.base), "total") +
-      (c.heirs > 0 ? '<div class="ind-meta" style="margin-top:8px">Com herdeiros necessários, ' + money(r.legitima) + " (50% do monte-mor) é a parte indisponível, a legítima. " + c.heirs + (c.heirs === 1 ? " herdeiro informado." : " herdeiros informados.") + "</div>" : "") + "</div>";
+      (c.heirs > 0 ? '<div class="ind-meta" style="margin-top:8px">Com herdeiros necessários, ' + money(r.legitima) + " (50% da herança, isto é, do monte líquido menos a meação) é a parte indisponível, a legítima. " + c.heirs + (c.heirs === 1 ? " herdeiro informado." : " herdeiros informados.") + "</div>" : "") + "</div>";
 
     $("succCosts").innerHTML = '<div class="two-col"><div class="panel"><h3>Custos estimados do inventário</h3>' +
       stackBar([{ label: "ITCMD", value: r.itcmd, color: s1 }, { label: "Honorários", value: r.fees, color: s2 }, { label: "Custas", value: r.costs, color: s3 }, { label: "Manutenção dos bens", value: r.carry, color: grey }]) +
       '<div style="margin-top:10px">' + r.parts.map((p) => irRow(esc(p.label) + (p.key === "itcmd" ? " <small>(" + pct1(c.itcmd) + " sobre a base)</small>" : p.key === "fees" ? " <small>(" + pct1(c.fees) + " do monte)</small>" : p.key === "costs" ? " <small>(" + pct1(c.costs) + " do monte)</small>" : " <small>(" + money(c.carry) + " × " + c.months + " meses)</small>"), money(p.value))).join("") + irRow("Total", money(r.total), "total bad") + "</div></div>" +
       '<div class="panel"><h3>Caixa para pagar</h3>' +
       irRow("Previdência privada <small>(fora do inventário)</small>", money(r.pension)) + irRow("Cobertura de morte já contratada <small>(aba Proteção)</small>", money(r.life)) + irRow("Liquidez fora do inventário", money(r.liquidOutside)) + irRow("Custo estimado", money(r.total)) +
-      (r.gap > 0 ? irRow("Lacuna de caixa imediato", money(r.gap), "total bad") : irRow("Folga de caixa", money(r.liquidOutside - r.total), "total good")) +
+      (r.gap > 0 ? irRow("Lacuna imediata de caixa", money(r.gap), "total bad") : irRow("Folga de caixa", money(r.liquidOutside - r.total), "total good")) +
       '<div class="ind-meta" style="margin-top:10px">Contas e investimentos no nome de quem falece (' + money(r.liquidInside) + " em liquidez imediata ou curta) em geral ficam bloqueados até a autorização do inventário" + (r.gap > 0 ? (r.gapAfterRelease > 0 ? ", e mesmo depois dela não cobririam toda a lacuna" : ": depois dela cobririam a lacuna, mas a família passaria o período sem esse caixa") : "") + ". Bens ilíquidos (imóveis, participações) são " + pct1(r.illiquidShare) + " do patrimônio no inventário: se a liquidez faltar, a alternativa passa a ser vender bens sob pressão de prazo.</div></div></div>";
 
     const sens = Succession.sensitivity(state, { bs });
@@ -1663,7 +1663,7 @@
       R.sens.map((x) => '<tr class="' + (Math.abs(x.vol - m.vol) < 1e-9 ? "hl" : "") + '"><td class="l">' + pct1(x.vol) + (Math.abs(x.vol - m.vol) < 1e-9 ? " (atual)" : "") + "</td><td>" + balTxt(x.bands.p10[ri]) + "</td><td>" + balTxt(x.bands.p50[ri]) + "</td><td>" + balTxt(x.bands.p90[ri]) + "</td><td>" + balTxt(x.terminal.p10) + "</td><td>" + exTxt(x.exhaust.p10, p.horizonAge) + "</td></tr>").join("") + "</tbody></table></div></div>" +
       '<div class="chart-box"><h3>A ordem dos retornos importa</h3><div class="sub">Mesmo conjunto de ' + R.seq.years + " retornos anuais na aposentadoria (do pior ao melhor ano: " + pct1(R.seq.worst * 100) + " e " + pct1(R.seq.best * 100) + "), mesmo aporte e mesmo gasto. Só mudam de lugar os " + R.seq.window + " piores e os " + R.seq.window + " melhores anos: " + (R.seq.bad.exhaust == null ? "nenhuma das duas ordens esgota a reserva" : "com os piores no início a reserva esgota " + exTxt(R.seq.bad.exhaust, p.horizonAge) + (R.seq.good.exhaust == null ? "; com os melhores no início, ela não esgota" : ", e com os melhores no início, " + exTxt(R.seq.good.exhaust, p.horizonAge))) + '.</div><div class="cv" style="height:240px"><canvas id="chartSeq"></canvas></div></div>' +
       '<div class="note-box"><b>Por que a seção não mostra uma “probabilidade de sucesso”.</b><ul>' +
-      "<li>Ela depende de volatilidade e distribuição, que ninguém conhece: a tabela acima mostra como o mesmo plano muda de cara.</li>" +
+      "<li>Ela depende de volatilidade e distribuição, que ninguém conhece: a tabela acima mostra como o mesmo plano muda de resultado.</li>" +
       "<li>Retornos reais têm caudas pesadas e dependência no tempo, que modelos simples subestimam; e ninguém gasta de forma mecânica: a família ajusta o gasto no meio do caminho.</li>" +
       "<li>Um número único passa precisão que a análise não tem. A decisão útil é qual margem de segurança e qual regra de ajuste de gasto o cliente aceita; veja também os testes de estresse e o gasto por fases.</li></ul></div>";
 
