@@ -3858,6 +3858,30 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   let themeTimer = null;
   const rerenderTheme = () => { clearTimeout(themeTimer); themeTimer = setTimeout(renderAll, 80); };
   new MutationObserver(rerenderTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  /* tema: automático (segue o sistema), claro ou escuro; a escolha fica só neste navegador */
+  const THEMEKEY = "asset-planning-theme";
+  const THEME_ICON = {
+    auto: '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.6" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.4a6.6 6.6 0 0 1 0 13.2z" fill="currentColor"/></svg>',
+    light: '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    dark: '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M15.9 12.7A6.7 6.7 0 0 1 7.3 4.1a6.7 6.7 0 1 0 8.6 8.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
+  };
+  const THEME_LABEL = { auto: "Tema automático (segue o sistema)", light: "Tema claro", dark: "Tema escuro" };
+  let themeMode = "auto";
+  try { const tm = localStorage.getItem(THEMEKEY); if (tm === "light" || tm === "dark") themeMode = tm; } catch (e) { /* ignore */ }
+  function applyThemeMode() {
+    const root = document.documentElement, b = $("themeBtn");
+    if (themeMode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", themeMode);
+    if (b) { b.innerHTML = THEME_ICON[themeMode]; b.title = THEME_LABEL[themeMode] + ". Clique para trocar."; b.setAttribute("aria-label", b.title); }
+  }
+  applyThemeMode();
+  // linha de contexto no cabeçalho de cada tela: em que etapa da reunião ela está
+  const KICKER = { open: "Etapa 1 de 7 · Abertura", diag: "Etapa 2 de 7 · Diagnóstico", obj: "Etapa 3 de 7 · Objetivos", cx: "Etapa 4 de 7 · Análises", prot: "Etapa 4 de 7 · Análises", apos: "Etapa 4 de 7 · Análises", trade: "Etapa 4 de 7 · Análises", succ: "Etapa 4 de 7 · Análises", irm: "Etapa 5 de 7 · Tributação", ira: "Etapa 5 de 7 · Tributação", pgbl: "Etapa 5 de 7 · Tributação", syn: "Etapa 6 de 7 · Síntese e plano", plan: "Etapa 6 de 7 · Síntese e plano", ips: "Etapa 7 de 7 · Compromisso", ver: "Histórico do plano" };
+  Object.keys(KICKER).forEach((k) => { const pn = $("pane-" + k), mh = pn && pn.querySelector(".masthead > div"); if (mh && !mh.querySelector(".mh-kicker")) mh.insertAdjacentHTML("afterbegin", '<div class="mh-kicker no-pdf">' + KICKER[k] + "</div>"); });
+  $("themeBtn").addEventListener("click", () => {
+    themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
+    try { if (themeMode === "auto") localStorage.removeItem(THEMEKEY); else localStorage.setItem(THEMEKEY, themeMode); } catch (e) { /* ignore */ }
+    applyThemeMode();
+  });
   if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerenderTheme);
 
   /* ================= backup, privacidade e arquivos ================= */
