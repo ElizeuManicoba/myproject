@@ -3676,6 +3676,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     const st = Synthesis.stages(state, seenList()), m = {};
     st.list.forEach((x) => { m[x.id] = x; });
     document.querySelectorAll(".stage[data-stage]").forEach((b) => { const x = m[b.dataset.stage]; b.classList.toggle("done", !!(x && x.done)); b.classList.toggle("optional", !!(x && x.optional)); });
+    if (typeof renderJourney === "function") renderJourney();
   }
   const OPT_PANES = (STAGES.find((x) => x.optional) || { panes: [] }).panes;
   // Fora da etapa opcional, o "próximo" e o "anterior" a pulam; um botão extra oferece entrar nela.
@@ -3881,6 +3882,25 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   // linha de contexto no cabeçalho de cada tela: em que etapa da reunião ela está
   const KICKER = { open: "Etapa 1 de 7 · Abertura", diag: "Etapa 2 de 7 · Diagnóstico", obj: "Etapa 3 de 7 · Objetivos", cx: "Etapa 4 de 7 · Análises", prot: "Etapa 4 de 7 · Análises", apos: "Etapa 4 de 7 · Análises", trade: "Etapa 4 de 7 · Análises", succ: "Etapa 4 de 7 · Análises", irm: "Etapa 5 de 7 · Tributação", ira: "Etapa 5 de 7 · Tributação", pgbl: "Etapa 5 de 7 · Tributação", syn: "Etapa 6 de 7 · Síntese e plano", plan: "Etapa 6 de 7 · Síntese e plano", ips: "Etapa 7 de 7 · Compromisso", ver: "Histórico do plano" };
   Object.keys(KICKER).forEach((k) => { const pn = $("pane-" + k), mh = pn && pn.querySelector(".masthead > div"); if (mh && !mh.querySelector(".mh-kicker")) mh.insertAdjacentHTML("afterbegin", '<div class="mh-kicker no-pdf">' + KICKER[k] + "</div>"); });
+  /* visual "Jornada de vida": no pé de cada cabeçalho, as 7 etapas da reunião como marcos de uma estrada em arco.
+     Só apresentação: clicar num marco equivale a clicar na etapa do menu. */
+  const JR_STAGES = [...document.querySelectorAll("#stages .stage[data-stage]")].map((b) => ({ id: b.dataset.stage, n: b.querySelector(".num").textContent, lbl: b.querySelector(".lbl").textContent }));
+  const jrY = (t) => (1 - t) * (1 - t) * 170 + 2 * t * (1 - t) * 40 + t * t * 170;        // curva Q(0,170)-(700,40)-(1400,170)
+  const jrT = (i) => 0.06 + i * (0.88 / Math.max(1, JR_STAGES.length - 1));
+  function jrPart(t) { const x01 = 700 * t, y01 = 170 - 130 * t; return "M0 170 Q" + x01.toFixed(1) + " " + y01.toFixed(1) + " " + (1400 * t).toFixed(1) + " " + jrY(t).toFixed(1); }
+  document.querySelectorAll(".pane .masthead").forEach((mh) => {
+    if (mh.querySelector(".jr")) return;
+    const ms = JR_STAGES.map((x, i) => { const t = jrT(i); return '<button type="button" class="jr-ms" data-jr="' + x.id + '" style="left:' + (t * 100).toFixed(2) + "%;top:" + jrY(t).toFixed(1) + 'px"><b>' + (i === 0 ? '<span class="jr-pre">Etapa </span>' : "") + x.n + '</b><span class="jr-l">' + x.lbl + "</span><i></i></button>"; }).join("");
+    mh.insertAdjacentHTML("beforeend", '<div class="jr no-pdf" aria-label="Etapas da reunião"><svg viewBox="0 0 1400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170 Q700 40 1400 170" fill="none" class="jr-base"/><path d="" fill="none" class="jr-done"/></svg>' + ms + "</div>");
+  });
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".jr-ms"); if (!b) return; const s = document.querySelector('#stages .stage[data-stage="' + b.dataset.jr + '"]'); if (s) s.click(); });
+  function renderJourney() {
+    const cur = stageOf(active), ci = JR_STAGES.findIndex((x) => x.id === cur);
+    document.querySelectorAll(".jr").forEach((jr) => {
+      jr.querySelectorAll(".jr-ms").forEach((b) => { const sb = document.querySelector('#stages .stage[data-stage="' + b.dataset.jr + '"]'); b.classList.toggle("k", b.dataset.jr === cur); b.classList.toggle("done", !!(sb && sb.classList.contains("done"))); });
+      jr.querySelector(".jr-done").setAttribute("d", ci >= 0 ? jrPart(jrT(ci)) : "");
+    });
+  }
   $("themeBtn").addEventListener("click", () => {
     themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
     try { if (themeMode === "auto") localStorage.removeItem(THEMEKEY); else localStorage.setItem(THEMEKEY, themeMode); } catch (e) { /* ignore */ }
