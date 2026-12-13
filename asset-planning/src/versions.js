@@ -3,7 +3,7 @@ const Versions = (function (E, P, G, D, R, S) {
   "use strict";
 
   const num = (x) => (isFinite(x) ? x : 0);
-  const altNetOf = (s) => (s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal * 0.85);
+  const altNetOf = (s) => (s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal);
 
   /* better: "up" = maior é melhor · "down" = menor é melhor · "none" = só informativo */
   function kpis(s, now) {

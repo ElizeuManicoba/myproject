@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="build-id" content="7ce8e24bb5">
+<meta name="build-id" content="95752f8d29">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0a1628">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/app.css?v=7ce8e24bb5">
+<link rel="stylesheet" href="assets/app.css?v=95752f8d29">
 </head>
 <body>
 <header class="appbar" id="appbar">
@@ -557,7 +557,7 @@
         <h3>Premissas</h3>
         <div class="frow"><div class="fl">Recurso extra mensal para dívidas<small>Valor novo, além das prestações. As prestações de dívidas quitadas também são redirecionadas.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="debtPlan.extra" data-money="1"></div></div>
         <div class="frow"><div class="fl">Estratégia destacada</div><div class="fi" style="width:260px"><select data-path="debtPlan.strategy"><option value="avalanche">Avalanche (maior custo primeiro)</option><option value="bola">Bola de neve (menor saldo primeiro)</option><option value="fluxo">Fluxo de caixa (maior alívio mensal)</option></select></div></div>
-        <div class="frow"><div class="fl">Retorno líquido da alternativa de investimento<small id="altHint">% a.a. nominal, já líquido de IR e custos. Em branco: usa 85% do retorno nominal das premissas (desconto conservador).</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="debtPlan.altReturn" data-pct="1" data-nullable="1" placeholder="Automático"></div></div>
+        <div class="frow"><div class="fl">Retorno líquido da alternativa de investimento<small id="altHint">% a.a. nominal, já líquido de IR e custos. Em branco: usa o retorno nominal líquido das premissas.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="debtPlan.altReturn" data-pct="1" data-nullable="1" placeholder="Automático"></div></div>
       </div>
       <div id="cxCompare"></div></div>
       <div class="chart-box keep"><h3>Saldo devedor total ao longo do tempo</h3><div class="sub">Cada linha é uma estratégia com o mesmo recurso extra.</div><div class="cv"><canvas id="chartDebt"></canvas></div></div>
@@ -947,6 +947,6 @@
 
 <script src="assets/chart.umd.min.js"></script>
 <script src="assets/html2pdf.bundle.min.js"></script>
-<script src="assets/app.js?v=7ce8e24bb5"></script>
+<script src="assets/app.js?v=95752f8d29"></script>
 </body>
 </html>

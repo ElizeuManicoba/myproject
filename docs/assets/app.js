@@ -1422,7 +1422,7 @@ const Versions = (function (E, P, G, D, R, S) {
   "use strict";
 
   const num = (x) => (isFinite(x) ? x : 0);
-  const altNetOf = (s) => (s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal * 0.85);
+  const altNetOf = (s) => (s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal);
 
   /* better: "up" = maior é melhor · "down" = menor é melhor · "none" = só informativo */
   function kpis(s, now) {
@@ -1734,7 +1734,7 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     const v = E.validate(s), an = v.errors.length ? null : E.analyze(s, 0);
     const ind = P.indicadores(s, bs, fl, rs, an), q = P.quality(s);
     const goals = G.analyze(s, fl, bs, now, an), prot = R.analyze(s, { fl: fl, bs: bs, goals: goals }), succ = S.analyze(s, { bs: bs });
-    const altNet = s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal * 0.85;
+    const altNet = s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal;
     return { s: s, now: now, bs: bs, fl: fl, rs: rs, v: v, an: an, ind: ind, q: q, goals: goals, prot: prot, succ: succ, altNet: altNet,
       liabs: s.diag.bsLiabilities.filter((l) => l.balance > 0), crise: an ? E.stress(s, s.stress.crise) : null };
   }
@@ -2804,7 +2804,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   };
   const ymLabel = (months) => { const d = new Date(); d.setMonth(d.getMonth() + Math.round(months)); return d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(".", "").replace(" de ", "/"); };
   const signed = (v, f) => (Math.abs(v) < 1e-9 ? "—" : (v > 0 ? "+" : "−") + f(Math.abs(v)));
-  const altNetOf = () => (state.debtPlan.altReturn != null ? state.debtPlan.altReturn : state.rates.nominal * 0.85);
+  const altNetOf = () => (state.debtPlan.altReturn != null ? state.debtPlan.altReturn : state.rates.nominal);
   const taxOf = () => Irpf.withdrawalTax(state.taxRows, state.irpf.vig, state.retTax.manual);
   function gaugeHTML(label, value, color, note) {
     return '<div class="meter-row"><span>' + label + '</span><span class="pct" style="color:var(--' + color + ')">' + value + '</span></div>' + note;
@@ -3301,7 +3301,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   function renderCx() {
     const bs = Planning.balanco(state), fl = Planning.fluxo(state, bs), rs = Planning.reserva(state, fl, bs);
     const liabs = state.diag.bsLiabilities.filter((l) => l.balance > 0), extra = state.debtPlan.extra, altNet = altNetOf();
-    $("altHint").textContent = "% a.a. nominal, já líquido de IR e custos. Em branco: usa 85% do retorno nominal das premissas, desconto conservador (" + pct1(state.rates.nominal * 0.85) + ").";
+    $("altHint").textContent = "% a.a. nominal, já líquido de IR e custos. Em branco: usa o retorno nominal líquido das premissas (" + pct1(state.rates.nominal) + ").";
     $("cxBanner").innerHTML = liabs.length ? "" : '<div class="banner info">Nenhuma dívida com saldo cadastrada. Cadastre os passivos na aba Diagnóstico para comparar estratégias.</div>';
     const cmp = Debt.compare(liabs, extra), base = cmp.none, chk = Debt.consistency(liabs);
 

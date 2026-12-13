@@ -22,7 +22,7 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     const v = E.validate(s), an = v.errors.length ? null : E.analyze(s, 0);
     const ind = P.indicadores(s, bs, fl, rs, an), q = P.quality(s);
     const goals = G.analyze(s, fl, bs, now, an), prot = R.analyze(s, { fl: fl, bs: bs, goals: goals }), succ = S.analyze(s, { bs: bs });
-    const altNet = s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal * 0.85;
+    const altNet = s.debtPlan.altReturn != null ? s.debtPlan.altReturn : s.rates.nominal;
     return { s: s, now: now, bs: bs, fl: fl, rs: rs, v: v, an: an, ind: ind, q: q, goals: goals, prot: prot, succ: succ, altNet: altNet,
       liabs: s.diag.bsLiabilities.filter((l) => l.balance > 0), crise: an ? E.stress(s, s.stress.crise) : null };
   }
