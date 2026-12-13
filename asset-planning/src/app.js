@@ -268,9 +268,11 @@
       fields: [{ k: "title", l: "Decisão", t: "text", span: 8, max: 160 }, { k: "frame", l: "Enquadramento", t: "select", opts: L_FRAME, span: 4, rerender: true }, { k: "problem", l: "Qual problema resolve?", t: "textarea", span: 12 }, { k: "evidence", l: "Que evidência sustenta o diagnóstico?", t: "textarea", span: 12 }, { k: "alternatives", l: "Alternativas avaliadas", t: "textarea", span: 12 }, { k: "chosen", l: "Alternativa escolhida e por quê", t: "textarea", span: 12 }, { k: "assumptions", l: "Premissas críticas", t: "textarea", span: 12 }, { k: "risks", l: "Riscos, custos, impostos e conflitos", t: "textarea", span: 12 }, { k: "inaction", l: "O que acontece se nada for feito?", t: "textarea", span: 12 }, { k: "owner", l: "Quem implementa e como será verificado", t: "text", span: 6, max: 300 }, { k: "review", l: "Quando será revisada", t: "text", span: 6, max: 200 }],
       extra: (r) => {
         if (r.frame !== "valores_mobiliarios") return "";
-        return state.pro.cvm === "sim"
+        return state.pro.cvm === "assessor"
+          ? '<div class="extra banner warn" style="margin:0"><b>Envolve valores mobiliários.</b> Como assessor, a recomendação segue a política de suitability do intermediário' + (state.pro.intermediary ? " (" + esc(state.pro.intermediary) + ")" : "") + '. Registre perfil, custos e conflitos.</div>'
+          : state.pro.cvm === "sim"
           ? '<div class="extra banner warn" style="margin:0"><b>Envolve valores mobiliários.</b> Registre suitability, custos, conflitos e as regras aplicáveis à sua autorização de consultor.</div>'
-          : '<div class="extra banner err" style="margin:0"><b>Atenção:</b> seu perfil indica que você <b>não possui</b> autorização de consultor de valores mobiliários da CVM. Recomendação individualizada de valores mobiliários não deve ser feita neste memorando. Reescreva como planejamento ou encaminhe a um profissional autorizado.</div>';
+          : '<div class="extra banner err" style="margin:0"><b>Atenção:</b> seu perfil indica que você <b>não possui</b> habilitação na CVM (consultor ou assessor). Recomendação individualizada de valores mobiliários não deve ser feita neste memorando. Reescreva como planejamento ou encaminhe a um profissional autorizado.</div>';
       }
     }
   };
@@ -1777,7 +1779,7 @@
     const stamp = ac.status === "aceito" ? '<span class="stamp ok">Aceito em ' + fdate(ac.acceptedOn) + "</span>" + (altered ? '<span class="stamp draft">com alterações posteriores</span>' : "") : '<span class="stamp draft">Rascunho: ainda não aceito</span>';
     let h = '<div class="ips-doc"><div class="ips-title"><div class="kicker">Declaração de política de planejamento</div><h3>Compromisso de planejamento financeiro ' + stamp + "</h3></div>";
     h += "<h4>1. Identificação</h4><dl class=\"kv\">" + kv("Cliente", id.client || "—") + kv("Planejador", id.planner ? id.planner + (id.cert ? " · " + id.cert : "") : "—") +
-      kv("Autorização de consultor (CVM)", id.cvm === "sim" ? "Possui" + (id.cvmNo ? " · " + id.cvmNo : "") : "Não possui; este documento não recomenda valores mobiliários") + kv("Data", fdate(id.date)) + kv("Revisão do plano", "a cada " + id.reviewMonths + " meses; próxima em " + fdate(id.nextReview)) + "</dl>";
+      kv("Habilitação na CVM", id.cvm === "sim" ? "Consultor de valores mobiliários" + (id.cvmNo ? " · " + id.cvmNo : "") : id.cvm === "assessor" ? "Assessor de investimento" + (id.intermediary ? ", preposto de " + id.intermediary : "") + (id.cvmNo ? " · " + id.cvmNo : "") : "Não possui; este documento não recomenda valores mobiliários") + kv("Data", fdate(id.date)) + kv("Revisão do plano", "a cada " + id.reviewMonths + " meses; próxima em " + fdate(id.nextReview)) + "</dl>";
     h += '<h4>2. Situação na data</h4><dl class="kv">' + m.situation.map((x) => kv(x.label, x.value)).join("") + "</dl>";
     h += "<h4>3. Objetivos do cliente</h4>" + (m.objectives.length ? "<ul>" + m.objectives.map((o) => "<li><b>" + esc(o.label) + ".</b> " + esc(o.detail) + "</li>").join("") + "</ul>" : "<p>Nenhum objetivo cadastrado.</p>");
     h += "<h4>4. Premissas do plano</h4><ul>" + m.assumptions.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
@@ -1789,10 +1791,10 @@
     h += '<h4>8. Escopo, remuneração e conflitos de interesse</h4><dl class="kv">' + kv("Escopo do serviço", m.scope.scope || "[preencher na Abertura]", true) + kv("Remuneração", m.scope.fee || "[preencher na Abertura]", true) + kv("Conflitos de interesse", m.scope.conflicts || "[preencher na Abertura]", true) + "</dl>";
     h += "<h4>9. Investimentos</h4>";
     if (inv.mode === "autorizado") {
-      h += "<p>Diretrizes de responsabilidade do consultor autorizado" + (inv.profileDate ? "; perfil de investidor de " + fdate(inv.profileDate) : "") + ".</p><p style=\"white-space:pre-wrap\">" + esc(inv.policy || "[diretrizes não preenchidas]") + "</p>";
+      h += "<p>Diretrizes de responsabilidade do profissional habilitado (" + (id.cvm === "assessor" ? "assessor, conforme a política de suitability do intermediário" : "consultor") + ")" + (inv.profileDate ? "; perfil de investidor de " + fdate(inv.profileDate) : "") + ".</p><p style=\"white-space:pre-wrap\">" + esc(inv.policy || "[diretrizes não preenchidas]") + "</p>";
       if (inv.tolerance || inv.drawdown) h += "<p>Percepção de risco declarada: " + esc(TOL_TXT[inv.tolerance] || "não informada") + "; queda suportada sem mudar o plano: " + pct1(inv.drawdown) + ".</p>";
     } else {
-      h += "<p>Este documento <b>não define alocação de ativos nem recomenda valores mobiliários</b>: o planejador não possui autorização de consultor da CVM. A escolha dos investimentos cabe ao cliente, com profissional habilitado. As necessidades e restrições abaixo orientam essa escolha:</p><ul>" + inv.needs.map((n) => "<li><b>" + esc(n.label) + ":</b> " + esc(n.detail) + "</li>").join("") + "</ul>";
+      h += "<p>Este documento <b>não define alocação de ativos nem recomenda valores mobiliários</b>: o planejador não possui habilitação na CVM (consultor ou assessor). A escolha dos investimentos cabe ao cliente, com profissional habilitado. As necessidades e restrições abaixo orientam essa escolha:</p><ul>" + inv.needs.map((n) => "<li><b>" + esc(n.label) + ":</b> " + esc(n.detail) + "</li>").join("") + "</ul>";
       h += "<p>Percepção de risco declarada pelo cliente: " + esc(TOL_TXT[inv.tolerance] || "não informada") + "; queda do patrimônio financeiro que suportaria sem mudar o plano: " + pct1(inv.drawdown) + ".</p>";
     }
     if (state.ips.notes) h += "<h4>10. Observações</h4><p style=\"white-space:pre-wrap\">" + esc(state.ips.notes) + "</p>";
@@ -1833,7 +1835,7 @@
     const altered = !!av && (ch.length > 0 || chC.length > 0);
     $("ipsWarnings").innerHTML = m.warnings.length ? '<div class="banner warn"><b>Antes de apresentar o documento:</b><ul>' + m.warnings.map((w) => "<li>" + esc(w) + "</li>").join("") + "</ul></div>" : '<div class="banner ok"><b>Sem pendências.</b> O documento está completo com os dados atuais.</div>';
     $("ipsReserveHint").textContent = "Meses de despesas essenciais. Em branco: usa o valor calculado no Diagnóstico (" + fmtD(c.rs.months, 1) + " meses).";
-    $("ipsInvestForm").style.display = state.pro.cvm === "sim" ? "" : "none";
+    $("ipsInvestForm").style.display = state.pro.cvm !== "nao" ? "" : "none";
     $("ipsDoc").innerHTML = ipsDocHTML(m, altered);
     let a = "";
     if (state.ips.status === "aceito") {

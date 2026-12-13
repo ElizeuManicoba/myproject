@@ -102,7 +102,7 @@ const Engine = (function () {
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },
       succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null },
       versions: [],
-      pro: { name: "", cert: "", cvm: "nao", cvmNo: "", scope: "", fee: "", conflicts: "" },
+      pro: { name: "", cert: "", cvm: "nao", cvmNo: "", intermediary: "", ombudsman: "", scope: "", fee: "", conflicts: "" },
       irpf: {
         vig: "2026",
         mensal: { rend: 25000, inss: 900, dep: 0, pensao: 0, outras: 0 },
@@ -190,7 +190,7 @@ const Engine = (function () {
       out.cashflow.executed = Math.max(0, out.cashflow.income - out.cashflow.expense);
     }
     Object.keys(out.quality).forEach(function (k) { if (QUALITY.indexOf(out.quality[k]) === -1) out.quality[k] = "declarada"; });
-    if (["nao", "sim"].indexOf(out.pro.cvm) === -1) out.pro.cvm = "nao";
+    if (["nao", "sim", "assessor"].indexOf(out.pro.cvm) === -1) out.pro.cvm = "nao";
     if (STRATEGIES.indexOf(out.debtPlan.strategy) === -1) out.debtPlan.strategy = "avalanche";
     if (["", "conservadora", "moderada", "arrojada"].indexOf(out.risk.tolerance) === -1) out.risk.tolerance = "";
     out.risk.drawdown = Math.min(90, Math.max(0, out.risk.drawdown));
@@ -1016,7 +1016,9 @@ const Planning = (function (E) {
     const p = s.pro;
     const filled = !!(p.name && p.scope);
     const cvm = p.cvm === "sim"
-      ? "Autorização de consultor de valores mobiliários (CVM): possui" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      ? "Consultor de valores mobiliários autorizado pela CVM (Res. CVM 19)" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      : p.cvm === "assessor"
+      ? "Assessor de investimento registrado na CVM" + (p.cvmNo ? " — " + p.cvmNo : "") + ", atuando como preposto de " + (p.intermediary || "[intermediário]") + " (Res. CVM 178). Recomendações de investimento seguem a política de adequação ao perfil (suitability) do intermediário. Ouvidoria do intermediário: " + (p.ombudsman || "[preencher]") + "."
       : "Não possui autorização de consultor de valores mobiliários da CVM; este material não contém recomendação individualizada de valores mobiliários.";
     return {
       filled,
@@ -1914,8 +1916,8 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     const needs = [{ label: "Reserva de contingência", detail: "liquidez imediata de " + brl(c.rs.target) + " (" + num1(c.rs.months) + " meses de despesas essenciais)" }];
     c.goals.ranked.forEach((r) => needs.push({ label: r.label, detail: brl(r.amount) + " disponíveis em " + r.year + " (" + (r.overdue ? "prazo vencido" : "prazo de " + num1(r.months / 12) + " anos") + "); baixa tolerância a oscilação perto da data" }));
     if (c.an) needs.push({ label: "Aposentadoria", detail: "horizonte de " + (p.retireAge - p.currentAge) + " anos até aposentar e " + (p.horizonAge - p.retireAge) + " anos de retiradas" });
-    const investment = pro.cvm === "sim"
-      ? { mode: "autorizado", profileDate: ips.profileDate, profileStale: !ips.profileDate || (now - new Date(ips.profileDate + "T12:00:00Z")) / 864e5 > 730, policy: ips.investmentPolicy, tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs }
+    const investment = (pro.cvm === "sim" || pro.cvm === "assessor")
+      ? { mode: "autorizado", profileDate: ips.profileDate, profileStale: !ips.profileDate || (now - new Date(ips.profileDate + "T12:00:00Z")) / 864e5 > 1826, policy: ips.investmentPolicy, tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs }
       : { mode: "cliente", tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs };
     const warnings = [];
     if (!s.client.name) warnings.push("Informe o nome do cliente (etapa Abertura).");
@@ -1926,9 +1928,9 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     if (inc.some((x) => (x.kind === "reserva" || x.kind === "meta") && !x.due)) warnings.push("Há compromisso de reserva ou meta sem prazo.");
     if (cov != null && cov < 1 && !inc.some((x) => x.source === "aporte_apos_extra" || x.source === "ajuste_apos")) warnings.push("A cobertura da aposentadoria está abaixo de 100% e nenhuma medida para fechá-la foi incluída (aporte adicional ou ajuste do objetivo).");
     if (ips.drawdownTrigger > s.risk.drawdown && s.risk.drawdown > 0) warnings.push("O gatilho de queda do patrimônio (" + pct(ips.drawdownTrigger) + ") é maior que a queda que o cliente disse suportar (" + pct(s.risk.drawdown) + ").");
-    if (pro.cvm === "sim" && investment.profileStale) warnings.push("O perfil de investidor está sem data ou com mais de 24 meses.");
+    if (investment.mode === "autorizado" && investment.profileStale) warnings.push("O perfil de investidor está sem data ou com mais de 5 anos (Res. CVM 30).");
     return {
-      identification: { client: s.client.name, planner: pro.name, cert: pro.cert, cvm: pro.cvm, cvmNo: pro.cvmNo, date: when, reviewMonths: ips.reviewMonths, nextReview: next },
+      identification: { client: s.client.name, planner: pro.name, cert: pro.cert, cvm: pro.cvm, cvmNo: pro.cvmNo, intermediary: pro.intermediary, date: when, reviewMonths: ips.reviewMonths, nextReview: next },
       situation: situation, objectives: objectives, assumptions: assumptions, commitments: inc, rules: rules, responsibilities: responsibilities,
       scope: { scope: pro.scope, fee: pro.fee, conflicts: pro.conflicts }, investment: investment,
       acceptance: { status: ips.status, acceptedOn: ips.acceptedOn }, warnings: warnings, disclaimer: P.disclaimer(s)
@@ -2219,9 +2221,11 @@ if (typeof module !== "undefined") module.exports = Synthesis;
       fields: [{ k: "title", l: "Decisão", t: "text", span: 8, max: 160 }, { k: "frame", l: "Enquadramento", t: "select", opts: L_FRAME, span: 4, rerender: true }, { k: "problem", l: "Qual problema resolve?", t: "textarea", span: 12 }, { k: "evidence", l: "Que evidência sustenta o diagnóstico?", t: "textarea", span: 12 }, { k: "alternatives", l: "Alternativas avaliadas", t: "textarea", span: 12 }, { k: "chosen", l: "Alternativa escolhida e por quê", t: "textarea", span: 12 }, { k: "assumptions", l: "Premissas críticas", t: "textarea", span: 12 }, { k: "risks", l: "Riscos, custos, impostos e conflitos", t: "textarea", span: 12 }, { k: "inaction", l: "O que acontece se nada for feito?", t: "textarea", span: 12 }, { k: "owner", l: "Quem implementa e como será verificado", t: "text", span: 6, max: 300 }, { k: "review", l: "Quando será revisada", t: "text", span: 6, max: 200 }],
       extra: (r) => {
         if (r.frame !== "valores_mobiliarios") return "";
-        return state.pro.cvm === "sim"
+        return state.pro.cvm === "assessor"
+          ? '<div class="extra banner warn" style="margin:0"><b>Envolve valores mobiliários.</b> Como assessor, a recomendação segue a política de suitability do intermediário' + (state.pro.intermediary ? " (" + esc(state.pro.intermediary) + ")" : "") + '. Registre perfil, custos e conflitos.</div>'
+          : state.pro.cvm === "sim"
           ? '<div class="extra banner warn" style="margin:0"><b>Envolve valores mobiliários.</b> Registre suitability, custos, conflitos e as regras aplicáveis à sua autorização de consultor.</div>'
-          : '<div class="extra banner err" style="margin:0"><b>Atenção:</b> seu perfil indica que você <b>não possui</b> autorização de consultor de valores mobiliários da CVM. Recomendação individualizada de valores mobiliários não deve ser feita neste memorando. Reescreva como planejamento ou encaminhe a um profissional autorizado.</div>';
+          : '<div class="extra banner err" style="margin:0"><b>Atenção:</b> seu perfil indica que você <b>não possui</b> habilitação na CVM (consultor ou assessor). Recomendação individualizada de valores mobiliários não deve ser feita neste memorando. Reescreva como planejamento ou encaminhe a um profissional autorizado.</div>';
       }
     }
   };
@@ -3728,7 +3732,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     const stamp = ac.status === "aceito" ? '<span class="stamp ok">Aceito em ' + fdate(ac.acceptedOn) + "</span>" + (altered ? '<span class="stamp draft">com alterações posteriores</span>' : "") : '<span class="stamp draft">Rascunho: ainda não aceito</span>';
     let h = '<div class="ips-doc"><div class="ips-title"><div class="kicker">Declaração de política de planejamento</div><h3>Compromisso de planejamento financeiro ' + stamp + "</h3></div>";
     h += "<h4>1. Identificação</h4><dl class=\"kv\">" + kv("Cliente", id.client || "—") + kv("Planejador", id.planner ? id.planner + (id.cert ? " · " + id.cert : "") : "—") +
-      kv("Autorização de consultor (CVM)", id.cvm === "sim" ? "Possui" + (id.cvmNo ? " · " + id.cvmNo : "") : "Não possui; este documento não recomenda valores mobiliários") + kv("Data", fdate(id.date)) + kv("Revisão do plano", "a cada " + id.reviewMonths + " meses; próxima em " + fdate(id.nextReview)) + "</dl>";
+      kv("Habilitação na CVM", id.cvm === "sim" ? "Consultor de valores mobiliários" + (id.cvmNo ? " · " + id.cvmNo : "") : id.cvm === "assessor" ? "Assessor de investimento" + (id.intermediary ? ", preposto de " + id.intermediary : "") + (id.cvmNo ? " · " + id.cvmNo : "") : "Não possui; este documento não recomenda valores mobiliários") + kv("Data", fdate(id.date)) + kv("Revisão do plano", "a cada " + id.reviewMonths + " meses; próxima em " + fdate(id.nextReview)) + "</dl>";
     h += '<h4>2. Situação na data</h4><dl class="kv">' + m.situation.map((x) => kv(x.label, x.value)).join("") + "</dl>";
     h += "<h4>3. Objetivos do cliente</h4>" + (m.objectives.length ? "<ul>" + m.objectives.map((o) => "<li><b>" + esc(o.label) + ".</b> " + esc(o.detail) + "</li>").join("") + "</ul>" : "<p>Nenhum objetivo cadastrado.</p>");
     h += "<h4>4. Premissas do plano</h4><ul>" + m.assumptions.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
@@ -3740,10 +3744,10 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     h += '<h4>8. Escopo, remuneração e conflitos de interesse</h4><dl class="kv">' + kv("Escopo do serviço", m.scope.scope || "[preencher na Abertura]", true) + kv("Remuneração", m.scope.fee || "[preencher na Abertura]", true) + kv("Conflitos de interesse", m.scope.conflicts || "[preencher na Abertura]", true) + "</dl>";
     h += "<h4>9. Investimentos</h4>";
     if (inv.mode === "autorizado") {
-      h += "<p>Diretrizes de responsabilidade do consultor autorizado" + (inv.profileDate ? "; perfil de investidor de " + fdate(inv.profileDate) : "") + ".</p><p style=\"white-space:pre-wrap\">" + esc(inv.policy || "[diretrizes não preenchidas]") + "</p>";
+      h += "<p>Diretrizes de responsabilidade do profissional habilitado (" + (id.cvm === "assessor" ? "assessor, conforme a política de suitability do intermediário" : "consultor") + ")" + (inv.profileDate ? "; perfil de investidor de " + fdate(inv.profileDate) : "") + ".</p><p style=\"white-space:pre-wrap\">" + esc(inv.policy || "[diretrizes não preenchidas]") + "</p>";
       if (inv.tolerance || inv.drawdown) h += "<p>Percepção de risco declarada: " + esc(TOL_TXT[inv.tolerance] || "não informada") + "; queda suportada sem mudar o plano: " + pct1(inv.drawdown) + ".</p>";
     } else {
-      h += "<p>Este documento <b>não define alocação de ativos nem recomenda valores mobiliários</b>: o planejador não possui autorização de consultor da CVM. A escolha dos investimentos cabe ao cliente, com profissional habilitado. As necessidades e restrições abaixo orientam essa escolha:</p><ul>" + inv.needs.map((n) => "<li><b>" + esc(n.label) + ":</b> " + esc(n.detail) + "</li>").join("") + "</ul>";
+      h += "<p>Este documento <b>não define alocação de ativos nem recomenda valores mobiliários</b>: o planejador não possui habilitação na CVM (consultor ou assessor). A escolha dos investimentos cabe ao cliente, com profissional habilitado. As necessidades e restrições abaixo orientam essa escolha:</p><ul>" + inv.needs.map((n) => "<li><b>" + esc(n.label) + ":</b> " + esc(n.detail) + "</li>").join("") + "</ul>";
       h += "<p>Percepção de risco declarada pelo cliente: " + esc(TOL_TXT[inv.tolerance] || "não informada") + "; queda do patrimônio financeiro que suportaria sem mudar o plano: " + pct1(inv.drawdown) + ".</p>";
     }
     if (state.ips.notes) h += "<h4>10. Observações</h4><p style=\"white-space:pre-wrap\">" + esc(state.ips.notes) + "</p>";
@@ -3784,7 +3788,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     const altered = !!av && (ch.length > 0 || chC.length > 0);
     $("ipsWarnings").innerHTML = m.warnings.length ? '<div class="banner warn"><b>Antes de apresentar o documento:</b><ul>' + m.warnings.map((w) => "<li>" + esc(w) + "</li>").join("") + "</ul></div>" : '<div class="banner ok"><b>Sem pendências.</b> O documento está completo com os dados atuais.</div>';
     $("ipsReserveHint").textContent = "Meses de despesas essenciais. Em branco: usa o valor calculado no Diagnóstico (" + fmtD(c.rs.months, 1) + " meses).";
-    $("ipsInvestForm").style.display = state.pro.cvm === "sim" ? "" : "none";
+    $("ipsInvestForm").style.display = state.pro.cvm !== "nao" ? "" : "none";
     $("ipsDoc").innerHTML = ipsDocHTML(m, altered);
     let a = "";
     if (state.ips.status === "aceito") {

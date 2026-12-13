@@ -202,8 +202,8 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     const needs = [{ label: "Reserva de contingência", detail: "liquidez imediata de " + brl(c.rs.target) + " (" + num1(c.rs.months) + " meses de despesas essenciais)" }];
     c.goals.ranked.forEach((r) => needs.push({ label: r.label, detail: brl(r.amount) + " disponíveis em " + r.year + " (" + (r.overdue ? "prazo vencido" : "prazo de " + num1(r.months / 12) + " anos") + "); baixa tolerância a oscilação perto da data" }));
     if (c.an) needs.push({ label: "Aposentadoria", detail: "horizonte de " + (p.retireAge - p.currentAge) + " anos até aposentar e " + (p.horizonAge - p.retireAge) + " anos de retiradas" });
-    const investment = pro.cvm === "sim"
-      ? { mode: "autorizado", profileDate: ips.profileDate, profileStale: !ips.profileDate || (now - new Date(ips.profileDate + "T12:00:00Z")) / 864e5 > 730, policy: ips.investmentPolicy, tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs }
+    const investment = (pro.cvm === "sim" || pro.cvm === "assessor")
+      ? { mode: "autorizado", profileDate: ips.profileDate, profileStale: !ips.profileDate || (now - new Date(ips.profileDate + "T12:00:00Z")) / 864e5 > 1826, policy: ips.investmentPolicy, tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs }
       : { mode: "cliente", tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs };
     const warnings = [];
     if (!s.client.name) warnings.push("Informe o nome do cliente (etapa Abertura).");
@@ -214,9 +214,9 @@ const Synthesis = (function (E, P, G, D, R, S, I, T) {
     if (inc.some((x) => (x.kind === "reserva" || x.kind === "meta") && !x.due)) warnings.push("Há compromisso de reserva ou meta sem prazo.");
     if (cov != null && cov < 1 && !inc.some((x) => x.source === "aporte_apos_extra" || x.source === "ajuste_apos")) warnings.push("A cobertura da aposentadoria está abaixo de 100% e nenhuma medida para fechá-la foi incluída (aporte adicional ou ajuste do objetivo).");
     if (ips.drawdownTrigger > s.risk.drawdown && s.risk.drawdown > 0) warnings.push("O gatilho de queda do patrimônio (" + pct(ips.drawdownTrigger) + ") é maior que a queda que o cliente disse suportar (" + pct(s.risk.drawdown) + ").");
-    if (pro.cvm === "sim" && investment.profileStale) warnings.push("O perfil de investidor está sem data ou com mais de 24 meses.");
+    if (investment.mode === "autorizado" && investment.profileStale) warnings.push("O perfil de investidor está sem data ou com mais de 5 anos (Res. CVM 30).");
     return {
-      identification: { client: s.client.name, planner: pro.name, cert: pro.cert, cvm: pro.cvm, cvmNo: pro.cvmNo, date: when, reviewMonths: ips.reviewMonths, nextReview: next },
+      identification: { client: s.client.name, planner: pro.name, cert: pro.cert, cvm: pro.cvm, cvmNo: pro.cvmNo, intermediary: pro.intermediary, date: when, reviewMonths: ips.reviewMonths, nextReview: next },
       situation: situation, objectives: objectives, assumptions: assumptions, commitments: inc, rules: rules, responsibilities: responsibilities,
       scope: { scope: pro.scope, fee: pro.fee, conflicts: pro.conflicts }, investment: investment,
       acceptance: { status: ips.status, acceptedOn: ips.acceptedOn }, warnings: warnings, disclaimer: P.disclaimer(s)

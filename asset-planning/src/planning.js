@@ -208,7 +208,9 @@ const Planning = (function (E) {
     const p = s.pro;
     const filled = !!(p.name && p.scope);
     const cvm = p.cvm === "sim"
-      ? "Autorização de consultor de valores mobiliários (CVM): possui" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      ? "Consultor de valores mobiliários autorizado pela CVM (Res. CVM 19)" + (p.cvmNo ? " — " + p.cvmNo : "") + "."
+      : p.cvm === "assessor"
+      ? "Assessor de investimento registrado na CVM" + (p.cvmNo ? " — " + p.cvmNo : "") + ", atuando como preposto de " + (p.intermediary || "[intermediário]") + " (Res. CVM 178). Recomendações de investimento seguem a política de adequação ao perfil (suitability) do intermediário. Ouvidoria do intermediário: " + (p.ombudsman || "[preencher]") + "."
       : "Não possui autorização de consultor de valores mobiliários da CVM; este material não contém recomendação individualizada de valores mobiliários.";
     return {
       filled,

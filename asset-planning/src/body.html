@@ -90,11 +90,13 @@
       <div class="eyebrow"><span>Profissional e escopo</span></div>
       <div class="form-card">
         <h3>Identificação usada no aviso legal de todos os relatórios</h3>
-        <div class="card-hint">Sem uma instituição por trás, estas informações são a sua proteção e a transparência devida ao cliente. Recomendações individualizadas de valores mobiliários exigem autorização própria da CVM (consultor): certificação, como o CFP, não substitui essa autorização. Confirme o enquadramento de cada serviço com um advogado de sua confiança.</div>
+        <div class="card-hint">Sem uma instituição por trás, estas informações são a sua proteção e a transparência devida ao cliente. Recomendações individualizadas de valores mobiliários exigem habilitação na CVM, como consultor (Res. CVM 19) ou como assessor de investimento vinculado a um intermediário (Res. CVM 178). Certificação, como o CFP, não substitui essa habilitação. Confirme o enquadramento de cada serviço com um advogado de sua confiança.</div>
         <div class="frow"><div class="fl">Nome do planejador ou escritório</div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.name" autocomplete="off"></div></div>
         <div class="frow"><div class="fl">Certificações<small>Ex.: CFP®, CPA-20.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cert"></div></div>
-        <div class="frow"><div class="fl">Autorização de consultor de valores mobiliários (CVM)</div><div class="fi" style="width:260px"><select data-path="pro.cvm"><option value="nao">Não possuo</option><option value="sim">Possuo</option></select></div></div>
-        <div class="frow"><div class="fl">Registro/número da autorização<small>Preencha se possuir.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cvmNo"></div></div>
+        <div class="frow"><div class="fl">Habilitação na CVM<small>Define o aviso legal do relatório e do IPS.</small></div><div class="fi" style="width:260px"><select data-path="pro.cvm"><option value="nao">Planejador sem registro na CVM</option><option value="assessor">Assessor de investimento (Res. CVM 178)</option><option value="sim">Consultor de valores mobiliários (Res. CVM 19)</option></select></div></div>
+        <div class="frow"><div class="fl">Registro na CVM<small>Assessor ou consultor: número do registro ou ato declaratório.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.cvmNo"></div></div>
+        <div class="frow"><div class="fl">Intermediário contratante<small>Só para assessor: corretora ou banco ao qual está vinculado.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.intermediary"></div></div>
+        <div class="frow"><div class="fl">Ouvidoria do intermediário<small>Só para assessor: telefone ou site da ouvidoria.</small></div><div class="fi" style="width:260px"><input type="text" maxlength="160" data-path="pro.ombudsman"></div></div>
         <div class="frow"><div class="fl">Escopo do serviço<small>O que está incluído e o que não está.</small></div><div class="fi" style="width:360px"><textarea rows="3" maxlength="1000" data-path="pro.scope"></textarea></div></div>
         <div class="frow"><div class="fl">Remuneração</div><div class="fi" style="width:360px"><textarea rows="2" maxlength="500" data-path="pro.fee"></textarea></div></div>
         <div class="frow"><div class="fl">Conflitos de interesse<small>Se não houver, escreva “nenhum conhecido”.</small></div><div class="fi" style="width:360px"><textarea rows="2" maxlength="1000" data-path="pro.conflicts"></textarea></div></div>
@@ -604,7 +606,7 @@
       <div><h2>Compromisso de <em>planejamento</em> (IPS)</h2><div class="client" data-client-line>—</div></div>
       <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfIps" type="button" hidden>Salvar documento (PDF)</button></div></div>
     </div>
-    <div class="banner info no-pdf"><b>O que é este documento.</b> Um IPS de planejamento: reúne o diagnóstico, os objetivos, os compromissos que o cliente assume, as regras para decidir quando o plano muda e as responsabilidades de cada lado. <b>Não escolhe investimentos</b>: não traz alocação de ativos nem recomendação de valores mobiliários, que exigem autorização da CVM. Escolha cada item do que entra, revise com o cliente e registre o aceite.</div>
+    <div class="banner info no-pdf"><b>O que é este documento.</b> Um IPS de planejamento: reúne o diagnóstico, os objetivos, os compromissos que o cliente assume, as regras para decidir quando o plano muda e as responsabilidades de cada lado. <b>Não escolhe investimentos</b>: não traz alocação de ativos nem recomendação de valores mobiliários, que exigem habilitação na CVM. Escolha cada item do que entra, revise com o cliente e registre o aceite.</div>
     <div id="ipsWarnings" class="no-pdf"></div>
 
     <div class="form-card no-pdf">
@@ -617,8 +619,8 @@
       <div class="frow"><div class="fl">Eventos que exigem revisão fora do calendário</div><div class="fi" style="width:380px"><textarea rows="3" maxlength="600" data-path="ips.events"></textarea></div></div>
       <div class="frow"><div class="fl">Observações do documento<small>Aparece no fim, antes das assinaturas.</small></div><div class="fi" style="width:380px"><textarea rows="2" maxlength="1000" data-path="ips.notes"></textarea></div></div>
       <div id="ipsInvestForm">
-        <div class="frow"><div class="fl">Data do perfil de investidor<small>Com autorização da CVM: o perfil vale por até 24 meses.</small></div><div class="fi"><input type="date" data-path="ips.profileDate"></div></div>
-        <div class="frow"><div class="fl">Diretrizes de investimento<small>De responsabilidade do consultor autorizado; a ferramenta não as gera.</small></div><div class="fi" style="width:380px"><textarea rows="4" maxlength="2000" data-path="ips.investmentPolicy"></textarea></div></div>
+        <div class="frow"><div class="fl">Data do perfil de investidor<small>Com habilitação na CVM: atualize o perfil em intervalos de no máximo 5 anos (Res. CVM 30, art. 9º).</small></div><div class="fi"><input type="date" data-path="ips.profileDate"></div></div>
+        <div class="frow"><div class="fl">Diretrizes de investimento<small>De responsabilidade do profissional habilitado (consultor ou assessor); a ferramenta não as gera.</small></div><div class="fi" style="width:380px"><textarea rows="4" maxlength="2000" data-path="ips.investmentPolicy"></textarea></div></div>
       </div>
     </div>
 

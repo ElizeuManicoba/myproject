@@ -102,7 +102,7 @@ const Engine = (function () {
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },
       succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null },
       versions: [],
-      pro: { name: "", cert: "", cvm: "nao", cvmNo: "", scope: "", fee: "", conflicts: "" },
+      pro: { name: "", cert: "", cvm: "nao", cvmNo: "", intermediary: "", ombudsman: "", scope: "", fee: "", conflicts: "" },
       irpf: {
         vig: "2026",
         mensal: { rend: 25000, inss: 900, dep: 0, pensao: 0, outras: 0 },
@@ -190,7 +190,7 @@ const Engine = (function () {
       out.cashflow.executed = Math.max(0, out.cashflow.income - out.cashflow.expense);
     }
     Object.keys(out.quality).forEach(function (k) { if (QUALITY.indexOf(out.quality[k]) === -1) out.quality[k] = "declarada"; });
-    if (["nao", "sim"].indexOf(out.pro.cvm) === -1) out.pro.cvm = "nao";
+    if (["nao", "sim", "assessor"].indexOf(out.pro.cvm) === -1) out.pro.cvm = "nao";
     if (STRATEGIES.indexOf(out.debtPlan.strategy) === -1) out.debtPlan.strategy = "avalanche";
     if (["", "conservadora", "moderada", "arrojada"].indexOf(out.risk.tolerance) === -1) out.risk.tolerance = "";
     out.risk.drawdown = Math.min(90, Math.max(0, out.risk.drawdown));

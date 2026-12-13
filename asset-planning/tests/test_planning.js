@@ -88,7 +88,10 @@ const d0 = P.disclaimer(s);
 ok("aviso sem perfil → incompleto e sem consultoria", !d0.filled && d0.lines[1].includes("Não possui autorização"));
 const s5 = E.normalizeState(s); s5.pro = { name: "Fulano", cert: "CFP", cvm: "sim", cvmNo: "nº 123", scope: "Planejamento", fee: "Fee fixo", conflicts: "Nenhum" };
 const d1 = P.disclaimer(s5);
-ok("aviso com perfil completo", d1.filled && d1.lines[1].includes("possui — nº 123"));
+ok("aviso com perfil completo", d1.filled && d1.lines[1].includes("Res. CVM 19) — nº 123"));
+const s6 = E.normalizeState(s); s6.pro = { name: "Fulano", cert: "CFP", cvm: "assessor", cvmNo: "", intermediary: "Corretora X", ombudsman: "0800 000 0000", scope: "Planejamento", fee: "Fee", conflicts: "Nenhum" };
+ok("aviso de assessor: preposto do intermediário, suitability e ouvidoria (Res. CVM 178)", (() => { const l = P.disclaimer(s6).lines[1]; return l.includes("preposto de Corretora X") && l.includes("suitability") && l.includes("0800 000 0000"); })());
+ok("habilitação 'assessor' sobrevive à normalização", E.normalizeState({ pro: { cvm: "assessor" } }).pro.cvm === "assessor");
 
 // ---- normalização dos novos blocos
 const dirty = E.normalizeState({ diag: { bsAssets: [{ label: "X", value: "1.000,50", liq: "inexistente", purpose: "reserva" }], flow: [{ freq: "diario", kind: "despesa", nature: "x" }] }, actions: [{ title: "T", priority: "urgente", due: "amanhã", status: "concluida" }], memos: [{ frame: "outro", problem: "p".repeat(5000) }], pro: { cvm: "talvez" }, quality: { liquid: "inventada" } });
