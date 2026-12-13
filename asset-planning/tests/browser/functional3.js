@@ -21,7 +21,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   ok('sem claude.ai o botão de backup aparece (download comum)', await page.isVisible('#btnExportFile'));
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#btnExportFile')]);
   const body = require('fs').readFileSync(await dl.path(), 'utf8');
-  ok('download do backup: nome do arquivo e JSON válido com versões e blocos novos', dl.suggestedFilename() === 'asset-planning-backup.json' && (() => { const j = JSON.parse(body); return Array.isArray(j.versions) && j.mc && j.succ && j.meta.version === 6; })());
+  ok('download do backup: nome do arquivo e JSON válido com versões e blocos novos', dl.suggestedFilename() === 'asset-planning-backup.json' && (() => { const j = JSON.parse(body); return Array.isArray(j.versions) && j.mc && j.succ && j.meta.version === 7; })());
   ok('botões de PDF visíveis (html2pdf carregado)', await page.isVisible('#btnPdfApos'));
 
   // ---------- Monte Carlo ----------

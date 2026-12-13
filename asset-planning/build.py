@@ -18,7 +18,7 @@ def wr(p, s, base=here):
     full = os.path.join(base, p); os.makedirs(os.path.dirname(full), exist_ok=True)
     open(full, 'w', encoding='utf-8').write(s)
 
-MODULES = ['engine.js', 'irpf.js', 'planning.js', 'goals.js', 'debt.js', 'protection.js', 'succession.js', 'versions.js', 'synthesis.js', 'app.js']
+MODULES = ['engine.js', 'irpf.js', 'planning.js', 'goals.js', 'debt.js', 'protection.js', 'succession.js', 'versions.js', 'tradeoff.js', 'synthesis.js', 'app.js']
 MODULES = [m for m in MODULES if os.path.exists(os.path.join(src, m))]
 css, body = rd('style.css'), rd('body.html')
 js = "\n".join(rd(m) for m in MODULES)
@@ -28,7 +28,8 @@ BUILD = hashlib.sha256((css + body + js).encode('utf-8')).hexdigest()[:10]
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,450;9..144,560;9..144,650&family=Public+Sans:wght@400;500;600;700&display=swap">'
 CHART = '<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>'
 H2P = '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>'
-artifact = "<title>Asset Planning</title>\n" + FONTS + "\n<style>\n" + css + "\n</style>\n\n" + body + "\n\n" + CHART + "\n" + H2P + "\n<script>\n" + js + "\n</script>\n"
+SEARCH = '<meta name="claude:search" content="Ferramenta de planejamento financeiro em português para reuniões entre planejador e cliente. Percorre abertura, diagnóstico, objetivos, aposentadoria, proteção, sucessão, plano de ação e um compromisso de planejamento (IPS). Inclui simulador que mostra o efeito de usar parte do aporte da aposentadoria para financiar uma meta. Visual escuro e dourado, com gráficos e relatórios em PDF.">'
+artifact = "<title>Asset Planning</title>\n" + SEARCH + "\n" + FONTS + "\n<style>\n" + css + "\n</style>\n\n" + body + "\n\n" + CHART + "\n" + H2P + "\n<script>\n" + js + "\n</script>\n"
 wr('dist/asset-planning.html', artifact)
 
 # ---------- 2) página autônoma para testes ----------

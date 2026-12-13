@@ -18,7 +18,7 @@ const fs = require('fs');
   await tab('obj'); await page.fill('#goalRows tbody tr:first-child [data-field="saved"]', '30.000,00');
   await tab('ips'); await page.click('#suggestCommit'); await page.waitForTimeout(400);
   await page.click('#btnIpsAccept'); await page.click('#btnIpsAccept'); await page.waitForTimeout(500);
-  for (const [t, id] of [['succ', 'btnPdfSucc'], ['apos', 'btnPdfApos'], ['obj', 'btnPdfObj'], ['ver', 'btnPdfVer'], ['syn', 'btnPdfSyn'], ['ips', 'btnPdfIps']]) {
+  for (const [t, id] of [['succ', 'btnPdfSucc'], ['apos', 'btnPdfApos'], ['obj', 'btnPdfObj'], ['ver', 'btnPdfVer'], ['syn', 'btnPdfSyn'], ['ips', 'btnPdfIps'], ['trade', 'btnPdfTrade']]) {
     await tab(t); await page.click('#' + id);
     await page.waitForFunction((i) => !document.getElementById(i).disabled, id, { timeout: 120000 });
     await page.waitForTimeout(400);

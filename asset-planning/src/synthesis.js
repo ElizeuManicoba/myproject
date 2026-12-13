@@ -1,7 +1,7 @@
 /* SYNTHESIS:BEGIN — diagnóstico final por área, compromissos sugeridos e modelo do IPS de planejamento. Puro, sem DOM.
    O IPS aqui é uma declaração de política e compromissos de PLANEJAMENTO: objetivos, metas de aporte, reserva, dívidas, regras de revisão
    e responsabilidades. Não contém alocação de ativos nem recomendação de valores mobiliários (isso só cabe a quem tem autorização da CVM). */
-const Synthesis = (function (E, P, G, D, R, S, I) {
+const Synthesis = (function (E, P, G, D, R, S, I, T) {
   "use strict";
 
   const num = (x) => (isFinite(x) ? x : 0);
@@ -114,15 +114,21 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
   function commitments(c, opts) {
     opts = opts || {};
     const s = c.s, out = [], ex = s.cashflow.executed, now = c.now;
-    const add = (source, text, kind, value, freq, due, owner, include) => out.push({ source: source, text: text, kind: kind, value: Math.round(num(value) * 100) / 100, freq: freq, due: due || "", owner: owner || "cliente", include: !!include });
-    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + " para a aposentadoria", "aporte", ex, "mensal", "", "cliente", true);
+    const add = (source, text, kind, value, freq, due, owner, include, review) => out.push({ source: source, text: text, kind: kind, value: Math.round(num(value) * 100) / 100, freq: freq, due: due || "", owner: owner || "cliente", include: !!include, review: review || "" });
+    // só as decisões que ainda tiram dinheiro da aposentadoria: vencida com retorno já devolveu o valor
+    const reds = (s.redirects || []).map((r) => ({ r: r, n: E.redirectNow(s, r, now) })).filter((x) => x.n.out > 0), redTot = reds.reduce((t, x) => t + x.n.out, 0);
+    if (ex > 0) add("aporte_apos", "Manter o aporte mensal de " + brl(ex) + (redTot > 0 ? " (" + brl(Math.max(0, ex - redTot)) + " para a aposentadoria e " + brl(redTot) + " redirecionados, conforme os compromissos abaixo)" : " para a aposentadoria"), "aporte", ex, "mensal", "", "cliente", true);
+    reds.forEach(function (x) {
+      const r = x.r, g = s.goals.find((y) => y.id === r.goalId), toGoal = x.n.toGoal;
+      add(T.sourceOf(r), T.commitmentText(r, ex, x.n.status), toGoal ? "meta" : "aporte", r.monthly, "mensal", toGoal ? r.endsOn || (g && g.year > 0 ? g.year + "-01-01" : isoPlusMonths(now, r.months)) : "", r.owner, true, r.review);
+    });
     if (c.an && isFinite(c.an.consume.X) && c.an.consume.X > 0.5) {
       add("aporte_apos_extra", "Aporte adicional de " + brl(c.an.consume.X) + "/mês para fechar a lacuna da aposentadoria (alternativas: reduzir o padrão de vida desejado ou adiar a aposentadoria)", "aporte", c.an.consume.X, "mensal", "", "cliente", false);
       add("ajuste_apos", "Ajustar o objetivo de aposentadoria: reduzir o padrão de vida, adiar a data ou combinar as duas medidas, conforme decisão da reunião", "aporte", 0, "na", "", "cliente", false);
     }
     if (c.rs.gap > 0.5) add("reserva", "Completar a reserva de contingência (faltam " + brl(c.rs.gap) + ") e mantê-la em ao menos " + num1(s.ips.reserveMonths != null ? s.ips.reserveMonths : c.rs.months) + " meses de despesas essenciais", "reserva", c.rs.gap, "unico", isoPlusMonths(now, 12), "cliente", true);
     c.liabs.filter((l) => l.cet > c.altNet).forEach((l) => add("divida:" + l.id, "Quitar ou renegociar “" + (l.label || "dívida") + "” (CET " + pct(l.cet, 1) + " a.a., saldo de " + brl(l.balance) + ")" + (s.debtPlan.extra > 0 ? " com recurso extra de " + brl(s.debtPlan.extra) + "/mês" : ""), "divida", s.debtPlan.extra, s.debtPlan.extra > 0 ? "mensal" : "na", "", "cliente", true));
-    c.goals.ranked.filter((r) => r.need > 0 && !r.overdue).forEach((r) => add("meta:" + r.id, "Reservar " + brl(r.pmt) + "/mês para “" + r.label + "” até " + r.year + " (" + brl(r.amount) + " em valor de hoje)", "meta", r.pmt, "mensal", r.year + "-01-01", "cliente", r.status === "no_caminho"));
+    c.goals.ranked.filter((r) => r.need > 0 && !r.overdue && !(r.viaRedirect >= r.pmt - 0.5)).forEach((r) => add("meta:" + r.id, "Reservar " + brl(r.pmt) + "/mês para “" + r.label + "” até " + r.year + " (" + brl(r.amount) + " em valor de hoje)", "meta", r.pmt, "mensal", r.year + "-01-01", "cliente", r.status === "no_caminho"));
     if (c.prot.hasDependents && c.prot.death.gap > 0.5) add("protecao", "Decidir sobre a cobertura de proteção da família (lacuna estimada de " + brl(c.prot.death.gap) + " em caso de morte e " + brl(c.prot.disability.gap) + " em caso de invalidez), com profissional habilitado", "protecao", c.prot.death.gap, "unico", isoPlusMonths(now, 6), "cliente", false);
     if (c.succ.gap > 0.5) add("sucessao", "Prever o caixa para o inventário (lacuna estimada de " + brl(c.succ.gap) + "), com orientação jurídica", "sucessao", c.succ.gap, "unico", isoPlusMonths(now, 12), "cliente", false);
     const dk = s.meeting.docs, ticked = Object.keys(DOCS).filter((k) => dk[k]), missing = Object.keys(DOCS).filter((k) => !dk[k]);
@@ -162,7 +168,9 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
   function ipsModel(c, opts) {
     opts = opts || {};
     const s = c.s, ips = s.ips, now = c.now, pro = s.pro, p = s.profile;
-    const inc = s.commitments.filter((x) => x.include);
+    // compromisso de uma decisão que venceu com retorno à aposentadoria deixa de ser vigente (o registro continua na lista, desmarcado ao vencer)
+    const live = (x) => { const m = /^redirect:(\d+)$/.exec(x.source || ""); if (!m) return true; const r = (s.redirects || []).find((y) => y.goalId === Number(m[1])); return !r || E.redirectNow(s, r, now).status !== "encerrada"; };
+    const inc = s.commitments.filter((x) => x.include && live(x));
     const when = ips.status === "aceito" && ips.acceptedOn ? ips.acceptedOn : now.toISOString().slice(0, 10);
     const next = (function () { const d = new Date(when + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + ips.reviewMonths); return d.toISOString().slice(0, 10); })();
     const cov = c.an ? c.an.consume.coverage : null, resMin = ips.reserveMonths != null ? ips.reserveMonths : c.rs.months;
@@ -192,7 +200,7 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
       planner: ["Elaborar e manter o plano com base nas informações recebidas.", "Explicar premissas, riscos e limitações das projeções.", "Reavaliar o plano nos prazos combinados e nos eventos de revisão.", "Informar a remuneração e os conflitos de interesse."]
     };
     const needs = [{ label: "Reserva de contingência", detail: "liquidez imediata de " + brl(c.rs.target) + " (" + num1(c.rs.months) + " meses de despesas essenciais)" }];
-    c.goals.ranked.forEach((r) => needs.push({ label: r.label, detail: brl(r.amount) + " disponíveis em " + r.year + " (prazo de " + (r.overdue ? "vencido" : num1(r.months / 12) + " anos") + "); baixa tolerância a oscilação perto da data" }));
+    c.goals.ranked.forEach((r) => needs.push({ label: r.label, detail: brl(r.amount) + " disponíveis em " + r.year + " (" + (r.overdue ? "prazo vencido" : "prazo de " + num1(r.months / 12) + " anos") + "); baixa tolerância a oscilação perto da data" }));
     if (c.an) needs.push({ label: "Aposentadoria", detail: "horizonte de " + (p.retireAge - p.currentAge) + " anos até aposentar e " + (p.horizonAge - p.retireAge) + " anos de retiradas" });
     const investment = pro.cvm === "sim"
       ? { mode: "autorizado", profileDate: ips.profileDate, profileStale: !ips.profileDate || (now - new Date(ips.profileDate + "T12:00:00Z")) / 864e5 > 730, policy: ips.investmentPolicy, tolerance: s.risk.tolerance, drawdown: s.risk.drawdown, needs: needs }
@@ -223,7 +231,8 @@ const Synthesis = (function (E, P, G, D, R, S, I) {
   typeof Debt !== "undefined" ? Debt : require("./debt.js"),
   typeof Protection !== "undefined" ? Protection : require("./protection.js"),
   typeof Succession !== "undefined" ? Succession : require("./succession.js"),
-  typeof Irpf !== "undefined" ? Irpf : require("./irpf.js")
+  typeof Irpf !== "undefined" ? Irpf : require("./irpf.js"),
+  typeof Tradeoff !== "undefined" ? Tradeoff : require("./tradeoff.js")
 );
 if (typeof module !== "undefined") module.exports = Synthesis;
 /* SYNTHESIS:END */

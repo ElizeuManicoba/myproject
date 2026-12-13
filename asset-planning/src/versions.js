@@ -71,6 +71,7 @@ const Versions = (function (E, P, G, D, R, S) {
     ["retIncome", "Renda na aposentadoria", [["value", "valor", "money"], ["ageFrom", "a partir da idade", "int"]]],
     ["phaseRows", "Fase de gasto", [["pct", "% do gasto", "pct"], ["health", "saúde extra", "money"]]],
     ["taxRows", "Estrutura tributária", [["value", "valor", "money"], ["kind", "tipo", "text"], ["years", "anos", "int"]]],
+    ["redirects", "Redirecionamento para meta", [["monthly", "valor mensal", "money"], ["months", "meses", "int"], ["endsOn", "vencimento", "text"], ["after", "destino ao fim da meta", "text"], ["owner", "responsável", "text"], ["review", "revisão", "text"]], "goalLabel"],
     ["commitments", "Compromisso", [["include", "incluído", "bool"], ["value", "valor", "money"], ["due", "prazo", "text"]], "text"]
   ];
   const get = (o, p) => p.split(".").reduce((a, k) => (a == null ? a : a[k]), o);

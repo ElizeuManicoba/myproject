@@ -185,7 +185,7 @@ const Planning = (function (E) {
       const a2 = E.analyze(d2, 0);
       alts.push("C) Adiar a aposentadoria em 2 anos (para " + d2.profile.retireAge + "): cobertura passa a " + pct((a2.consume.coverage || 0) * 100) + " e o aporte adicional necessário, a " + (isFinite(a2.consume.X) ? brl(a2.consume.X) + "/mês" : "inviável") + ".");
     }
-    alts.push("D) Manter o plano atual, sem novos aportes.");
+    alts.push("D) Manter o plano atual: aporte de " + brl(s.cashflow.executed) + "/mês, sem aporte adicional.");
     const cov = c.coverage;
     return {
       title: "Aposentadoria: como fechar a lacuna entre o padrão de vida desejado e o sustentável",

@@ -7,6 +7,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   let dialogs = 0; page.on('dialog', d => { dialogs++; d.dismiss(); });
+  await page.addInitScript((t) => { const R = Date; class D extends R { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } } window.Date = D; }, new Date(2026, 9, 7, 10).getTime());  // valores conferidos em 07/10/2026
   await page.goto('file://' + require('path').join(__dirname, '..', '..', 'dist', 'asset-planning.local.html')); await page.waitForTimeout(800);
   const tab = async (t) => { await go(page, t, 350); };
   const txt = (sel) => page.$eval(sel, (e) => e.innerText);
@@ -31,7 +32,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   await page.click(lastRow + ' .rm'); await page.waitForTimeout(300);
   ok('remover meta', (await page.$$('#goalRows tbody tr')).length === 3);
   ok('gráfico de metas criado', await page.evaluate(() => !!document.getElementById('chartGoals') && document.getElementById('goalsCv').style.display !== 'none'));
-  ok('texto sobre redirecionar aporte mostra impacto na cobertura', (await txt('#goalFunding')).includes('reduziria a cobertura'));
+  ok('nota sobre usar o aporte da aposentadoria separa “só durante a meta” e “nunca volta” e leva ao simulador', (await txt('#goalFunding')).includes('Usar parte do aporte da aposentadoria') && (await txt('#goalFunding')).includes('se o valor nunca voltar') && !!(await page.$('#goalFunding [data-go="trade"]')));
 
   // ---------- Caixa e dívidas ----------
   await tab('cx');

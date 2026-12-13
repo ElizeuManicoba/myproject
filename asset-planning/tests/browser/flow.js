@@ -22,13 +22,13 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   ok('roteiro com sete itens e a primeira etapa pendente marcada como próxima', (await page.$$eval('#roadmap .road-item', (e) => e.length)) === 7 && (await page.$$eval('#roadmap .road-item.next', (e) => e.length)) === 1);
   ok('subetapas escondidas na Abertura', !(await page.isVisible('#substrip')));
   await page.click('.stage[data-stage="ana"]'); await page.waitForTimeout(250);
-  ok('etapa Análises mostra as 4 telas e abre a primeira (Caixa e dívidas)', (await activePane()) === 'pane-cx' && (await page.$$eval('.sub-group.on .tab', (e) => e.map((x) => x.dataset.tab).join(','))) === 'cx,prot,apos,succ');
+  ok('etapa Análises mostra as 5 telas e abre a primeira (Caixa e dívidas)', (await activePane()) === 'pane-cx' && (await page.$$eval('.sub-group.on .tab', (e) => e.map((x) => x.dataset.tab).join(','))) === 'cx,prot,apos,trade,succ');
   await page.click('.tab[data-tab="succ"]'); await page.waitForTimeout(250);
   await page.click('.stage[data-stage="diag"]'); await page.waitForTimeout(200); await page.click('.stage[data-stage="ana"]'); await page.waitForTimeout(250);
   ok('voltar à etapa reabre a última tela vista (Sucessão)', (await activePane()) === 'pane-succ');
   ok('só a etapa atual fica selecionada', (await sel('ana')) === 'true' && (await sel('diag')) === 'false');
   const nxt = await page.$$eval('#pane-succ .stepnav button', (b) => b.map((x) => x.dataset.go).join(','));
-  ok('no fim das análises o próximo pula a tributação opcional, que fica como botão extra', nxt === 'apos,irm,syn', nxt);
+  ok('no fim das análises o próximo pula a tributação opcional, que fica como botão extra', nxt === 'trade,irm,syn', nxt);
   await page.click('#pane-succ .stepnav [data-go="syn"]'); await page.waitForTimeout(250);
   ok('próximo leva ao Diagnóstico final', (await activePane()) === 'pane-syn' && (await sel('syn')) === 'true');
   ok('o anterior do Diagnóstico final volta à Sucessão (pula a tributação)', (await page.$eval('#pane-syn .stepnav [data-go]', (b) => b.dataset.go)) === 'succ');
@@ -130,7 +130,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   await page.evaluate(() => { document.getElementById('btnExportFile').closest('details').open = true; }); await page.waitForTimeout(250);
   const backup = await page.inputValue('#backupExport');
   const bj = JSON.parse(backup);
-  ok('o backup leva compromissos, IPS, reunião e telas vistas', bj.commitments.length === nBefore && bj.ips.acceptedVersion === s4.ips.acceptedVersion && bj.meeting.participants === 'Casal e contador' && bj.meeting.seen.ira === true && bj.meta.version === 6);
+  ok('o backup leva compromissos, IPS, reunião e telas vistas', bj.commitments.length === nBefore && bj.ips.acceptedVersion === s4.ips.acceptedVersion && bj.meeting.participants === 'Casal e contador' && bj.meeting.seen.ira === true && bj.meta.version === 7);
   await armedClick('#btnWipe'); await page.waitForTimeout(400);
   ok('apagar tudo volta à Abertura com o roteiro zerado', (await activePane()) === 'pane-open' && (await page.$$eval('.stage.done', (e) => e.map((x) => x.dataset.stage).join(','))) === 'diag,obj');
   await go(page, 'apos', 300); await page.evaluate(() => { document.getElementById('backupImport').closest('details').open = true; });
