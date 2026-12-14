@@ -49,7 +49,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   await page.fill('[data-path="client.name"]:visible', 'Cliente Pages'); await page.waitForTimeout(500);
   await ctx.setOffline(true);
   await page.reload(); await page.waitForTimeout(1500);
-  ok('sem internet: o app recarrega do cache e mantém os dados', await page.isVisible('.topbar') && (await page.inputValue('[data-path="client.name"]:visible')) === 'Cliente Pages');
+  ok('sem internet: o app recarrega do cache e mantém os dados', await page.isVisible('.topbar') && (await page.textContent('#homeKicker')).includes('Cliente Pages') && (await go(page, 'apos', 400), (await page.inputValue('[data-path="client.name"]:visible')) === 'Cliente Pages'));
   await go(page, 'succ', 500);
   ok('sem internet: abas e gráficos continuam funcionando', (await page.innerText('#succKpis')).includes('Monte-mor'));
   await go(page, 'apos', 600);

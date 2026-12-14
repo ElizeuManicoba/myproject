@@ -1,9 +1,9 @@
 /* Service worker do Asset Planning. Gerado por build.py (BUILD_ID e lista de arquivos são substituídos).
    Estratégia: o app abre do cache (funciona sem internet); a página inicial tenta a rede primeiro para que
    uma nova versão publicada apareça assim que houver conexão. Nenhum dado de cliente passa por aqui. */
-const BUILD_ID = "b058bd5007";
+const BUILD_ID = "5990f5389f";
 const CACHE = "asset-planning-" + BUILD_ID;
-const SHELL = ["./", "index.html", "manifest.webmanifest", "assets/app.css?v=b058bd5007", "assets/app.js?v=b058bd5007", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png", "assets/fonts/fraunces-opsz.woff2", "assets/fonts/public-sans.woff2"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "assets/app.css?v=5990f5389f", "assets/app.js?v=5990f5389f", "assets/chart.umd.min.js", "assets/html2pdf.bundle.min.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png", "assets/fonts/fraunces-opsz.woff2", "assets/fonts/public-sans.woff2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));

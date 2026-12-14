@@ -3665,7 +3665,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     { id: "ips", name: "Compromisso", panes: ["ips"], ask: "O cliente assume estes compromissos? Registre o aceite e gere o documento." }
   ];
   const PANE_LABEL = { open: "Abertura", diag: "Diagnóstico", obj: "Objetivos", cx: "Caixa e dívidas", prot: "Proteção", apos: "Aposentadoria", trade: "Meta com o aporte", succ: "Sucessão", irm: "IRPF mensal", ira: "IRPF anual e PGBL", pgbl: "PGBL no longo prazo", syn: "Diagnóstico final", plan: "Plano de ação", ips: "Compromisso (IPS)", ver: "Versões" };
-  const FLOW = STAGES.flatMap((x) => x.panes), TABS = FLOW.concat(["ver"]);
+  const FLOW = STAGES.flatMap((x) => x.panes), TABS = ["home"].concat(FLOW, ["ver"]);
   const stageOf = (t) => { const x = STAGES.find((y) => y.panes.includes(t)); return x ? x.id : null; };
   const stageLast = {};
   const seenList = () => Object.keys(state.meeting.seen).filter((k) => state.meeting.seen[k]);
@@ -3692,6 +3692,50 @@ if (typeof module !== "undefined") module.exports = Synthesis;
       '<span class="hint">Etapa ' + (STAGES.indexOf(g) + 1) + " de " + STAGES.length + " · " + esc(g.name) + (g.panes.length > 1 ? " (" + (g.panes.indexOf(active) + 1) + "/" + g.panes.length + ")" : "") + "</span>" +
       '<span class="nxt">' + (nv.opt ? '<button class="btn ghost" type="button" data-go="' + nv.opt + '">Tributação (opcional)</button>' : "") + (nv.next ? '<button class="btn" type="button" data-go="' + nv.next + '">' + esc(PANE_LABEL[nv.next]) + " →</button>" : "") + "</span>";
   }
+
+  /* ---------- Início (home): visão geral, fora das 7 etapas ---------- */
+  const GOAL_RANK = { essencial: 0, importante: 1, desejo: 2 };
+  const listPT = (a) => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1]);
+  function homeMilestones() {
+    const p = state.profile, y0 = new Date().getFullYear(), cur = p.currentAge;
+    const gs = state.goals.filter((g) => g.amount > 0 && g.year >= y0).map((g) => ({ age: cur + (g.year - y0), label: g.label || "Objetivo", rank: GOAL_RANK[g.priority] == null ? 3 : GOAL_RANK[g.priority] }))
+      .filter((x) => x.age > cur && x.age < p.horizonAge).sort((a, b) => a.rank - b.rank || a.age - b.age).slice(0, 3);
+    return [{ age: cur, label: Synthesis.stages(state, seenList()).list.find((x) => x.id === "diag").done ? "Diagnóstico pronto" : "Início do plano", today: true }].concat(gs, [{ age: p.retireAge, label: "Aposentadoria", k: true }, { age: p.horizonAge, label: "Legado" }])
+      .sort((a, b) => a.age - b.age || (a.today ? -1 : b.today ? 1 : 0));
+  }
+  function homeTarget() {
+    const st = Synthesis.stages(state, seenList());
+    if (resumeTab) return resumeTab;
+    const g = STAGES.find((x) => x.id === st.next); return g ? g.panes[0] : "syn";
+  }
+  function renderHome() {
+    const p = state.profile, st = Synthesis.stages(state, seenList()), nDone = st.list.filter((x) => x.done).length;
+    const bs = Planning.balanco(state), fl = Planning.fluxo(state, bs);
+    const goals = state.goals.filter((g) => g.amount > 0), gl = goals.map((g) => g.label || "Objetivo");
+    const nextG = STAGES.find((x) => x.id === st.next);
+    $("homeKicker").textContent = state.client.name ? "A jornada de " + state.client.name : "Sua jornada de planejamento";
+    $("homeTitle").innerHTML = "Dos " + p.currentAge + " aos " + p.horizonAge + " anos, <em>cada sonho</em> com data e caminho.";
+    $("homeSub").textContent = "Uma linha do tempo única para " + (gl.length ? listPT(gl.slice(0, 3).map((x) => x.charAt(0).toLowerCase() + x.slice(1))) + " e a aposentadoria" : "os objetivos e a aposentadoria") + ". " + (nextG ? "Próxima etapa da reunião: " + nextG.name + "." : "Todas as etapas da reunião estão concluídas.");
+    const started = !!resumeTab || nDone > 0;
+    $("homeGo").textContent = started ? "Continuar a jornada →" : "Começar pela Abertura →";
+    // estrada com os marcos da vida do cliente
+    const ms = homeMilestones(), n = ms.length, tt = (i) => 0.06 + i * (0.88 / Math.max(1, n - 1));
+    $("homeRoad").innerHTML = '<svg viewBox="0 0 1400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170 Q700 40 1400 170" fill="none" class="jr-base"/><path d="' + jrPart(tt(0)) + '" fill="none" class="jr-done"/></svg>' +
+      ms.map((m, i) => '<div class="jr-ms' + (m.k ? " k" : "") + (m.today ? " done" : "") + '" style="left:' + (tt(i) * 100).toFixed(2) + "%;top:" + jrY(tt(i)).toFixed(1) + 'px"><b>' + (m.today ? "Hoje · " + m.age : m.age + '<span class="jr-u"> anos</span>') + '</b><span class="jr-l">' + esc(m.label) + "</span><i></i></div>").join("");
+    // três cartões
+    const card = (kick, h, num, txt, go) => '<div class="hc"' + (go ? ' data-go="' + go + '" role="button" tabindex="0"' : "") + '><small>' + kick + "</small><h3>" + h + '</h3><div class="n">' + num + "</div><p>" + txt + "</p></div>";
+    $("homeCards").innerHTML =
+      card("Onde estamos", "Patrimônio líquido", money(bs.net), money(bs.financial) + " em recursos financeiros e superávit de " + money(fl.surplus) + " por mês" + (fl.incomeRec > 0 ? " (" + pct1(fl.surplus / fl.incomeRec * 100) + " da renda)." : "."), "diag") +
+      card("O que importa", goals.length + (goals.length === 1 ? " objetivo cadastrado" : " objetivos cadastrados"), Math.max(0, p.retireAge - p.currentAge) + " <span>anos até aposentar</span>", esc(gl.length ? listPT(gl.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x))) + "; aposentadoria aos " + p.retireAge + "." : "Aposentadoria aos " + p.retireAge + ". Cadastre os demais objetivos na etapa 3."), "obj") +
+      card("Próximo passo", nextG ? esc(nextG.name) : "Plano completo", nDone + " <span>de " + STAGES.length + " etapas concluídas</span>", esc(nextG ? nextG.ask : "Revise o compromisso e salve uma versão do plano."), nextG ? (stageLast[nextG.id] || nextG.panes[0]) : "ips");
+    // atalhos
+    const LINKS = [["open", "Abertura", "Cliente, documentos, percepção de risco e escopo"], ["diag", "Diagnóstico", "Balanço patrimonial, fluxo de caixa e indicadores"], ["apos", "Aposentadoria", "Estimativa, premissas e cenários"], ["syn", "Diagnóstico final", "O retrato de tudo o que foi visto"], ["plan", "Plano de ação", "Quem faz o quê, e até quando"], ["ips", "Compromisso (IPS)", "Documento para o cliente assinar"], ["ver", "Versões", "Fotografias do plano e comparação"]];
+    $("homeLinks").innerHTML = LINKS.map((l) => '<button class="hl" type="button" data-go="' + l[0] + '"><b>' + l[1] + "</b><span>" + l[2] + '</span><i aria-hidden="true">→</i></button>').join("");
+  }
+  $("homeGo").addEventListener("click", () => setTab(homeTarget()));
+  $("homeCards").addEventListener("keydown", (e) => { const c = e.target.closest && e.target.closest(".hc[data-go]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setTab(c.dataset.go); } });
+  $("brandHome").addEventListener("click", () => setTab("home"));
+  $("brandHome").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTab("home"); } });
 
   /* ---------- Abertura: roteiro ---------- */
   function renderOpen() {
@@ -3810,9 +3854,10 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   }
 
   /* ================= abas, render global e tema ================= */
-  let active = "open";
-  try { const t = localStorage.getItem(TABKEY); if (TABS.includes(t)) active = t; } catch (e) { /* ignore */ }
-  const RENDER = { open: renderOpen, diag: renderDiag, obj: renderObj, cx: renderCx, prot: renderProt, succ: renderSucc, apos: renderApos, trade: renderTrade, irm: renderIrm, ira: renderIra, pgbl: renderPgbl, syn: renderSyn, plan: renderPlan, ips: renderIps, ver: renderVer };
+  // o app sempre abre no Início; a última tela vista vira o destino de "Continuar a jornada"
+  let active = "home", resumeTab = null;
+  try { const t = localStorage.getItem(TABKEY); if (TABS.includes(t) && t !== "home") resumeTab = t; } catch (e) { /* ignore */ }
+  const RENDER = { home: renderHome, open: renderOpen, diag: renderDiag, obj: renderObj, cx: renderCx, prot: renderProt, succ: renderSucc, apos: renderApos, trade: renderTrade, irm: renderIrm, ira: renderIra, pgbl: renderPgbl, syn: renderSyn, plan: renderPlan, ips: renderIps, ver: renderVer };
   function renderAll() {
     settleDecisions();
     document.querySelectorAll("[data-client-line]").forEach((el) => { el.textContent = state.client.name ? "Cliente: " + state.client.name : "Cenário sem nome de cliente"; });
@@ -3837,7 +3882,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     document.querySelectorAll(".pane").forEach((pn) => pn.classList.toggle("active", pn.id === "pane-" + t));
     syncBarHeight();
     const cur = document.querySelector('#stages .stage[aria-selected="true"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "nearest" });
-    try { localStorage.setItem(TABKEY, t); } catch (e) { /* ignore */ }
+    if (t !== "home") { resumeTab = t; try { localStorage.setItem(TABKEY, t); } catch (e) { /* ignore */ } }
     const pane = $("pane-" + t); if (pane) { const sc = pane.querySelector(".canvas") || pane; sc.scrollTop = 0; }
     renderAll();
   }
@@ -3889,14 +3934,14 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   const jrT = (i) => 0.06 + i * (0.88 / Math.max(1, JR_STAGES.length - 1));
   function jrPart(t) { const x01 = 700 * t, y01 = 170 - 130 * t; return "M0 170 Q" + x01.toFixed(1) + " " + y01.toFixed(1) + " " + (1400 * t).toFixed(1) + " " + jrY(t).toFixed(1); }
   document.querySelectorAll(".pane .masthead").forEach((mh) => {
-    if (mh.querySelector(".jr")) return;
+    if (mh.querySelector(".jr") || mh.classList.contains("home-hero")) return;
     const ms = JR_STAGES.map((x, i) => { const t = jrT(i); return '<button type="button" class="jr-ms" data-jr="' + x.id + '" style="left:' + (t * 100).toFixed(2) + "%;top:" + jrY(t).toFixed(1) + 'px"><b>' + (i === 0 ? '<span class="jr-pre">Etapa </span>' : "") + x.n + '</b><span class="jr-l">' + x.lbl + "</span><i></i></button>"; }).join("");
     mh.insertAdjacentHTML("beforeend", '<div class="jr no-pdf" aria-label="Etapas da reunião"><svg viewBox="0 0 1400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170 Q700 40 1400 170" fill="none" class="jr-base"/><path d="" fill="none" class="jr-done"/></svg>' + ms + "</div>");
   });
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".jr-ms"); if (!b) return; const s = document.querySelector('#stages .stage[data-stage="' + b.dataset.jr + '"]'); if (s) s.click(); });
   function renderJourney() {
     const cur = stageOf(active), ci = JR_STAGES.findIndex((x) => x.id === cur);
-    document.querySelectorAll(".jr").forEach((jr) => {
+    document.querySelectorAll(".jr:not(.home-jr)").forEach((jr) => {
       jr.querySelectorAll(".jr-ms").forEach((b) => { const sb = document.querySelector('#stages .stage[data-stage="' + b.dataset.jr + '"]'); b.classList.toggle("k", b.dataset.jr === cur); b.classList.toggle("done", !!(sb && sb.classList.contains("done"))); });
       jr.querySelector(".jr-done").setAttribute("d", ci >= 0 ? jrPart(jrT(ci)) : "");
     });
@@ -3913,7 +3958,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   let downloadsNS = null;
   function updateDownloadUI() {
     const has = !!downloadsNS, pdfOk = has && typeof window.html2pdf === "function";
-    $("btnExportFile").hidden = !has; $("btnBackupOpen").hidden = !has;
+    $("btnExportFile").hidden = !has; $("btnBackupOpen").hidden = !has; $("btnBackupHome").hidden = !has;
     const ib = $("btnIpsBackup"); if (ib) ib.hidden = !has;
     Object.keys(PDF_SHEETS).forEach((id) => { $(id).hidden = !pdfOk; });
   }
@@ -3979,6 +4024,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   }
   $("btnExportFile").addEventListener("click", exportBackup);
   $("btnBackupOpen").addEventListener("click", exportBackup);
+  $("btnBackupHome").addEventListener("click", exportBackup);
 
   // PDF: campos de formulário viram texto que quebra linha (input/textarea cortam texto longo); "Como ler" aberto
   function flattenForPdf(root) {
