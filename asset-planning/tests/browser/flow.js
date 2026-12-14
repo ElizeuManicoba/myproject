@@ -17,7 +17,13 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   const armedClick = async (s) => { await page.click(s); await page.click(s); await page.waitForTimeout(300); };
 
   // ---------- etapas e roteiro ----------
-  ok('o app abre na Abertura (etapa 1)', (await activePane()) === 'pane-open' && (await sel('open')) === 'true');
+  ok('o app abre no Início, fora das etapas', (await activePane()) === 'pane-home' && (await page.$$eval('.stage[aria-selected="true"]', (e) => e.length)) === 0);
+  ok('Início mostra os três cartões, os marcos da vida e os atalhos', (await page.$$eval('#homeCards .hc', (e) => e.length)) === 3 && (await page.$$eval('#homeRoad .jr-ms', (e) => e.length)) >= 3 && (await page.$$eval('#homeLinks [data-go]', (e) => e.length)) === 7);
+  await page.click('#homeGo'); await page.waitForTimeout(250);
+  ok('Começar/Continuar leva à próxima etapa pendente (Abertura)', (await activePane()) === 'pane-open' && (await sel('open')) === 'true');
+  await page.click('#brandHome'); await page.waitForTimeout(250);
+  ok('clicar no logo volta ao Início', (await activePane()) === 'pane-home');
+  await page.click('.stage[data-stage="open"]'); await page.waitForTimeout(250);
   ok('sete etapas na barra, mais Versões', (await page.$$eval('#stages .stage[data-stage]', (e) => e.length)) === 7 && await page.isVisible('.stage.util'));
   ok('roteiro com sete itens e a primeira etapa pendente marcada como próxima', (await page.$$eval('#roadmap .road-item', (e) => e.length)) === 7 && (await page.$$eval('#roadmap .road-item.next', (e) => e.length)) === 1);
   ok('subetapas escondidas na Abertura', !(await page.isVisible('#substrip')));
