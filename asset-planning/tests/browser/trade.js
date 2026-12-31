@@ -21,7 +21,7 @@ const FIXED = new Date(2026, 11, 11, 10, 0, 0).getTime();  // 11/12/2026: a facu
   const armedClick = async (s) => { await page.click(s); await page.click(s); await page.waitForTimeout(500); };
 
   await go(page, 'trade', 700);
-  ok('a tela fica na etapa Análises, depois da Aposentadoria', await page.evaluate(() => document.querySelector('.pane.active').id === 'pane-trade' && [...document.querySelectorAll('.sub-group.on .tab')].map((x) => x.dataset.tab).join(',') === 'cx,prot,apos,trade,succ'));
+  ok('a tela fica na etapa Análises, depois da Aposentadoria', await page.evaluate(() => document.querySelector('.pane.active').id === 'pane-trade' && [...document.querySelectorAll('.sub-group.on .tab')].map((x) => x.dataset.tab).join(',') === 'cx,prot,apos,trade,cred,succ'));
   ok('o palco é escuro e dourado também no tema claro do sistema', await page.evaluate(() => getComputedStyle(document.getElementById('tradeStage')).getPropertyValue('--brand').trim() === '#d3a44c'));
   ok('três metas elegíveis; a faculdade vem marcada, com 61 meses', (await page.$$eval('#tradeGoals input', (e) => e.length)) === 3 && await page.$eval('#tradeGoals input:checked', (e) => e.value === '1') && (await txt('#tradeGoals')).includes('61 meses'));
   ok('o valor inicial é o que fecha a meta: R$ 1.825,37', (await page.inputValue('#tradeAmount')) === '1.825,37' && (await txt('#tradeAmountOut')) === 'R$ 1.825');

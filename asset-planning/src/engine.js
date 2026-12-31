@@ -91,22 +91,24 @@ const Engine = (function () {
       protect: {
         deps: 2, supportYears: 15, survivorIncome: 8000, needPct: 75, pension: 0,
         finalFixed: 20000, estatePct: 4, debtsPaid: true, transitionMonths: 6, includeEducation: true, existingLife: 0,
-        disabPension: 0, careMonthly: 0, careYears: 20, existingDisab: 0, usePct: 0, rate: 3
+        disabPension: 0, careMonthly: 0, careYears: 20, existingDisab: 0, usePct: 0, rate: 3,
+        illMonths: 24, illExtra: 0, existingIll: 0
       },
       meeting: { date: "", participants: "", purpose: "", docs: { extratos: false, irpf: false, dividas: false, apolices: false, previdencia: false, imoveis: false, despesas: false, testamento: false },
-        seen: { open: false, diag: false, obj: false, cx: false, prot: false, apos: false, succ: false, irm: false, ira: false, pgbl: false, syn: false, plan: false, ips: false } },
+        seen: { open: false, diag: false, obj: false, cx: false, prot: false, apos: false, cred: false, succ: false, irm: false, ira: false, pgbl: false, syn: false, plan: false, ips: false } },
       risk: { tolerance: "", drawdown: 20, notes: "" },
       ips: { status: "rascunho", acceptedOn: "", acceptedVersion: 0, reviewMonths: 12, coverageMin: 90, reserveMonths: null, drawdownTrigger: 20, spendCut: 10, events: "mudança de emprego ou de renda; nascimento ou saída de dependente; herança, venda ou compra relevante de bens; separação ou falecimento; mudança relevante na legislação tributária.", profileDate: "", investmentPolicy: "", notes: "" },
       commitments: [],
       redirects: [],
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },
-      succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null },
+      succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null, itcmdMode: "unica", brackets: [] },
+      credit: { value: 500000, down: 100000, cet: 12, months: 360, consMonths: 180, adm: 18, reserve: 2, adj: 5, contemp: 60, bid: 100000, rent: 2000, opp: null },
       versions: [],
       pro: { name: "", cert: "", cvm: "nao", cvmNo: "", intermediary: "", ombudsman: "", scope: "", fee: "", conflicts: "" },
       irpf: {
         vig: "2026",
         mensal: { rend: 25000, inss: 900, dep: 0, pensao: 0, outras: 0 },
-        anual: { rend: 300000, irrf: 68000, inss: 11000, dep: 0, instr: 0, med: 10000, outras: 0, aporte: null },
+        anual: { rend: 300000, irrf: 68000, inss: 11000, dep: 0, instr: 0, med: 10000, outras: 0, aporte: null, div: 0 },
         proj: { renda: 300000, pct: 12, cdi: 10.5, taxa: 0.5, anos: 15, aliq: 27.5 }
       }
     };
@@ -123,6 +125,7 @@ const Engine = (function () {
     memos: { title: "", frame: "planejamento", problem: "", evidence: "", alternatives: "", chosen: "", assumptions: "", risks: "", inaction: "", owner: "", review: "", actionId: 0 },
     phaseRows: { ageFrom: 75, pct: 100, health: 0, label: "" },
     taxRows: { label: "", kind: "tributavel", value: 0, gainPct: 50, regime: "regressivo", years: 10, monthly: 0 },
+    brackets: { upTo: 0, rate: 0 },   // ITCMD por faixas: até `upTo` (0 = sem limite), alíquota em %
     goals: { label: "", kind: "outro", amount: 0, year: 0, priority: "importante", saved: 0, rate: null },
     commitments: { text: "", kind: "outro", value: 0, freq: "mensal", due: "", owner: "cliente", include: true, source: "", review: "" },
     // parte do aporte da aposentadoria destinada a uma meta: `months` meses a partir de hoje, ou até a aposentadoria se after = "fora"
@@ -214,6 +217,13 @@ const Engine = (function () {
     out.succ.months = Math.min(120, Math.max(0, Math.round(out.succ.months)));
     out.succ.heirs = Math.min(30, Math.max(0, Math.round(out.succ.heirs)));
     out.succ.carry = Math.max(0, out.succ.carry);
+    if (["unica", "faixas"].indexOf(out.succ.itcmdMode) === -1) out.succ.itcmdMode = "unica";
+    out.succ.brackets = out.succ.brackets.slice(0, 8); out.succ.brackets.forEach(function (b) { b.upTo = Math.max(0, b.upTo); b.rate = Math.min(30, Math.max(0, b.rate)); });
+    Object.keys(out.credit).forEach(function (k) { if (out.credit[k] != null) out.credit[k] = Math.max(0, out.credit[k]); });
+    ["cet", "adm", "reserve", "adj"].forEach(function (k) { out.credit[k] = Math.min(200, out.credit[k]); });
+    ["months", "consMonths"].forEach(function (k) { out.credit[k] = Math.min(600, Math.max(1, Math.round(out.credit[k]) || 1)); });
+    out.credit.contemp = Math.min(600, Math.max(1, Math.round(out.credit.contemp) || 1));
+    ["illMonths", "illExtra", "existingIll"].forEach(function (k) { out.protect[k] = Math.max(0, out.protect[k]); });
     if (!(raw && raw.protect)) Object.assign(out.protect, { deps: 0, supportYears: 10, survivorIncome: 0, needPct: 75, pension: 0, finalFixed: 0, estatePct: 0, transitionMonths: 6, existingLife: 0, disabPension: 0, careMonthly: 0, existingDisab: 0, usePct: 0 }); // estado antigo: não injeta números de exemplo
     out.commitments.forEach(function (c) { if (c.review && !DATE_RE.test(c.review)) c.review = ""; });
     out.redirects.forEach(function (r) {
@@ -224,6 +234,22 @@ const Engine = (function () {
     out.versions = sanitizeVersions(raw && raw.versions);
     out.meta.version = 7;
     return out;
+  }
+
+  /* Plano em branco para um cliente novo: sem nenhum número de exemplo. As taxas, os prazos de regra e as alíquotas de partida ficam. */
+  function blankState() {
+    const d = defaultState();
+    d.profile = { currentAge: 40, retireAge: 65, horizonAge: 95 };
+    Object.keys(d.assets).forEach(function (k) { d.assets[k] = 0; });
+    Object.assign(d.cashflow, { income: 0, expense: 0, executed: 0, desiredWithdrawal: 0, minLegacy: 0 });
+    d.diag.bsAssets = []; d.diag.bsLiabilities = []; d.diag.flow = []; d.goals = []; d.extraMonthly = []; d.extraAnnual = []; d.retIncome = [];
+    Object.keys(d.quality).forEach(function (k) { d.quality[k] = "pendente"; });
+    Object.assign(d.debtPlan, { extra: 0, lump: 0 });
+    Object.assign(d.protect, { deps: 0, supportYears: 10, survivorIncome: 0, finalFixed: 0, existingLife: 0 });
+    Object.assign(d.succ, { spouse: false, heirs: 0, carry: 0 });
+    Object.assign(d.credit, { value: 0, down: 0, bid: 0, rent: 0 });
+    Object.assign(d.irpf.mensal, { rend: 0, inss: 0 }); Object.assign(d.irpf.anual, { rend: 0, irrf: 0, inss: 0, med: 0 }); d.irpf.proj.renda = 0;
+    return normalizeState(d);
   }
 
   function sanitizeVersions(list) {
@@ -625,7 +651,7 @@ const Engine = (function () {
     });
   }
 
-  return { setClock, monthsLeft, redirectFlows, redirectNow, redirectedNow, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
+  return { setClock, monthsLeft, redirectFlows, redirectNow, redirectedNow, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, blankState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 /* ENGINE:END */

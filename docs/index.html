@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="build-id" content="5990f5389f">
+<meta name="build-id" content="6f00ed3e30">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0a1628">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/app.css?v=5990f5389f">
+<link rel="stylesheet" href="assets/app.css?v=6f00ed3e30">
 </head>
 <body>
 <header class="appbar" id="appbar">
@@ -36,7 +36,7 @@
   <div class="grow"></div>
   <button class="stage util" role="tab" data-tab="ver" aria-selected="false"><span class="lbl">Versões</span></button>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Tema"></button>
-  <div class="who" id="whoLine"></div>
+  <button class="who" id="whoLine" type="button" title="Trocar de cliente"></button>
 </div>
 <div class="substrip" id="substrip" role="tablist" aria-label="Telas da etapa">
   <div class="sub-group" data-stage="ana">
@@ -44,6 +44,7 @@
     <button class="tab" role="tab" data-tab="prot" aria-selected="false">Proteção</button>
     <button class="tab" role="tab" data-tab="apos" aria-selected="true">Aposentadoria</button>
     <button class="tab" role="tab" data-tab="trade" aria-selected="false">Meta com o aporte</button>
+    <button class="tab" role="tab" data-tab="cred" aria-selected="false">Compra e crédito</button>
     <button class="tab" role="tab" data-tab="succ" aria-selected="false">Sucessão</button>
   </div>
   <div class="sub-group" data-stage="tax">
@@ -72,6 +73,14 @@
     </div>
     <div class="home-cards" id="homeCards"></div>
 
+    <section class="block" id="clientsBlock">
+      <div class="eyebrow"><span>Clientes</span></div>
+      <div class="cl-bar no-pdf"><input type="search" id="clientSearch" placeholder="Buscar cliente" aria-label="Buscar cliente"><button class="btn-small primary" id="btnNewClient" type="button">Novo cliente</button><button class="btn-small" id="btnDupClient" type="button">Duplicar o atual</button></div>
+      <form class="cl-new no-pdf" id="newClientForm" hidden><input type="text" id="newClientName" maxlength="80" placeholder="Nome ou identificador do cliente" aria-label="Nome do cliente"><button class="btn-small primary" type="submit">Criar</button><button class="btn-small" type="button" id="newClientCancel">Cancelar</button></form>
+      <div id="clientList"></div>
+      <div class="toast" id="clientToast" role="status"></div>
+    </section>
+
     <section class="block">
       <div class="eyebrow"><span>Atalhos</span></div>
       <div class="home-links" id="homeLinks"></div>
@@ -79,9 +88,12 @@
 
     <section class="block">
       <div class="eyebrow"><span>Seus dados</span></div>
-      <div class="form-card"><div class="card-hint">Tudo o que você digita fica só neste aparelho; nada é enviado a servidores. Cada aparelho guarda um cliente por vez: para atender outro, salve o backup deste e restaure o do próximo (painel lateral da Aposentadoria, em “Backup e privacidade”).</div>
+      <div class="form-card"><div class="card-hint">Tudo o que você digita fica só neste aparelho; nada é enviado a servidores. Você pode ter vários clientes neste aparelho; o backup leva todos eles num arquivo só.</div>
         <div class="data-safety-slot"></div>
-        <div class="card-actions no-pdf" style="padding-top:12px"><button class="btn-small primary" id="btnBackupHome" type="button" hidden>Salvar backup agora (.json)</button></div>
+        <div class="card-actions no-pdf" style="padding-top:12px"><button class="btn-small primary" id="btnBackupHome" type="button" hidden>Salvar backup agora</button><button class="btn-small" id="btnRestoreFile" type="button">Abrir arquivo de backup</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+        <form class="cl-new" id="filePassForm" hidden><input type="password" id="filePass" autocomplete="off" placeholder="Senha usada quando este backup foi salvo" aria-label="Senha do backup"><button class="btn-small primary" type="submit">Abrir</button></form>
+        <div class="toast" id="dataToast" role="status"></div>
+        <div class="vault" id="vaultBox"></div>
       </div>
     </section>
     <div class="disclaimer-slot"></div>
@@ -157,7 +169,7 @@
       <div class="eyebrow"><span>Seus dados e backup</span></div>
       <div class="form-card"><div class="card-hint">Tudo o que você digita fica neste aparelho. O backup em arquivo é a sua garantia contra perda e a forma de levar o plano para outro aparelho.</div>
         <div class="data-safety-slot"></div>
-        <div class="card-actions no-pdf" style="padding-top:12px"><button class="btn-small primary" id="btnBackupOpen" type="button" hidden>Salvar backup agora (.json)</button></div>
+        <div class="card-actions no-pdf" style="padding-top:12px"><button class="btn-small primary" id="btnBackupOpen" type="button" hidden>Salvar backup agora</button></div>
       </div>
     </section>
     <div class="disclaimer-slot"></div>
@@ -407,7 +419,7 @@
       <section class="block keep">
         <div class="eyebrow"><span>Panorama</span></div>
         <div class="kpi-row">
-          <div class="stat-tile"><div class="tile-head"><span class="tile-icon" data-icon="wealth"></span><div class="label">Patrimônio líquido hoje</div></div><div class="value" id="kpiTotal">—</div><div class="sub" id="kpiTotalSub"></div></div>
+          <div class="stat-tile"><div class="tile-head"><span class="tile-icon" data-icon="wealth"></span><div class="label" id="kpiTotalLab">Patrimônio neste plano</div></div><div class="value" id="kpiTotal">—</div><div class="sub" id="kpiTotalSub"></div></div>
           <div class="stat-tile"><div class="tile-head"><span class="tile-icon" data-icon="reserve"></span><div class="label">Reserva financeira hoje</div></div><div class="value" id="kpiReserve">—</div><div class="sub">Projeção até a aposentadoria</div><div class="tile-spark" id="reserveSpark"></div></div>
           <div class="stat-tile"><div class="tile-head"><span class="tile-icon" data-icon="clock"></span><div class="label">Anos até aposentar</div></div><div class="value" id="kpiYearsToRetire">—</div><div class="sub" id="kpiYearsToRetireSub"></div></div>
           <div class="stat-tile"><div class="tile-head"><span class="tile-icon" data-icon="cashflow"></span><div class="label">Aporte mensal realizado</div></div><div class="value" id="kpiCapacity">—</div><div class="sub" id="kpiCapacitySub"></div></div>
@@ -638,6 +650,9 @@
       <div class="frow"><div class="fl">Anos com custos de cuidado</div><div class="fi"><input type="number" min="0" max="60" data-path="protect.careYears"></div></div>
       <div class="frow"><div class="fl">Cobertura já contratada: morte<small>Capital total de seguros e benefícios que pagam em caso de morte.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="protect.existingLife" data-money="1"></div></div>
       <div class="frow"><div class="fl">Cobertura já contratada: invalidez</div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="protect.existingDisab" data-money="1"></div></div>
+      <div class="frow"><div class="fl">Doença grave: meses de tratamento<small>Tempo sem a renda do trabalho.</small></div><div class="fi"><input type="number" min="0" max="600" data-path="protect.illMonths"></div></div>
+      <div class="frow"><div class="fl">Doença grave: despesas não cobertas<small>Tratamentos, viagens e adaptações fora do plano de saúde (R$, no total).</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="protect.illExtra" data-money="1"></div></div>
+      <div class="frow"><div class="fl">Cobertura já contratada: doença grave</div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="protect.existingIll" data-money="1"></div></div>
       <div class="frow"><div class="fl">Parcela da aposentadoria que a família poderia usar<small>0% preserva a carteira para a aposentadoria de quem fica.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="protect.usePct" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Taxa real para valor presente<small>% a.a. acima da inflação; use hipótese conservadora.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="protect.rate" data-pct="1"></div></div>
     </div>
@@ -789,6 +804,32 @@
   </div>
 </div>
 
+<!-- ======================= CRÉDITO ======================= -->
+<div class="pane pane-scroll" id="pane-cred">
+  <div class="sheet narrow" id="sheetCred">
+    <div class="masthead">
+      <div><h2>Comprar à vista, financiar ou <em>consórcio</em></h2><div class="client" data-client-line>—</div></div>
+      <div class="prepared">Elaborado em <b data-today>—</b><div class="actions no-pdf" style="margin-top:8px; justify-content:flex-end"><button class="btn ghost" id="btnPdfCred" type="button" hidden>Salvar relatório (PDF)</button></div></div>
+    </div>
+    <div class="banner info no-pdf"><b>Como funciona.</b> Compara os caminhos para comprar o mesmo bem. Cada pagamento futuro é trazido a valor de hoje pela taxa que o seu dinheiro renderia investido: o menor custo em valor presente é o que deixa mais patrimônio. Simulação educativa com valores nominais; não é oferta nem indicação de banco, administradora ou grupo.</div>
+    <div id="credBanner"></div>
+    <div class="two-col no-pdf">
+      <div class="form-card"><h3>O bem e o financiamento</h3>
+        <div class="frow"><div class="fl">Valor do bem</div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="credit.value" data-money="1"></div></div><div class="frow"><div class="fl">Entrada</div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="credit.down" data-money="1"></div></div><div class="frow"><div class="fl">CET do financiamento<small>% a.a., com seguros e tarifas. Está na proposta do banco.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="credit.cet" data-pct="1"></div></div><div class="frow"><div class="fl">Prazo do financiamento<small>Meses.</small></div><div class="fi"><input type="number" min="0" max="600" data-path="credit.months"></div></div><div class="frow"><div class="fl">Rendimento líquido do dinheiro investido<small><span id="credOppHint">% a.a. nominal, já sem IR e custos.</span></small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="credit.opp" data-pct="1" data-nullable="1" placeholder="Automático"></div></div>
+      </div>
+      <div class="form-card"><h3>O consórcio</h3>
+        <div class="frow"><div class="fl">Prazo do grupo<small>Meses.</small></div><div class="fi"><input type="number" min="0" max="600" data-path="credit.consMonths"></div></div><div class="frow"><div class="fl">Taxa de administração<small>% da carta, no total do plano.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="credit.adm" data-pct="1"></div></div><div class="frow"><div class="fl">Fundo de reserva<small>% da carta, no total. Parte pode ser devolvida no fim do grupo.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="credit.reserve" data-pct="1"></div></div><div class="frow"><div class="fl">Reajuste anual da carta<small>% a.a. A parcela sobe junto.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="credit.adj" data-pct="1"></div></div><div class="frow"><div class="fl">Mês da contemplação<small>Hipótese: depende de sorteio ou lance.</small></div><div class="fi"><input type="number" min="0" max="600" data-path="credit.contemp"></div></div><div class="frow"><div class="fl">Lance com recursos próprios<small>Pago na contemplação; abate as últimas parcelas.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="credit.bid" data-money="1"></div></div><div class="frow"><div class="fl">Aluguel enquanto espera<small>R$/mês até a contemplação. Zero se não houver.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="credit.rent" data-money="1"></div></div>
+      </div>
+    </div>
+    <section class="block keep"><div class="eyebrow"><span>Panorama</span></div><div class="kpi-row" id="credKpis"></div></section>
+    <section class="block keep"><div class="eyebrow"><span>Lado a lado</span></div><div id="credTable"></div></section>
+    <section class="block"><div class="chart-box keep"><h3>Desembolso mensal</h3><div class="sub">Parcelas de cada caminho, sem entrada, lance e aluguel.</div><div class="cv"><canvas id="chartCred"></canvas></div></div></section>
+    <section class="block keep"><div class="eyebrow"><span>E se a contemplação vier em outro mês?</span></div><div id="credCont"></div></section>
+    <section class="block keep"><div class="eyebrow"><span>Premissas e limites</span></div><div id="credNotes"></div></section>
+    <div class="disclaimer-slot"></div>
+  </div>
+</div>
+
 <!-- ======================= SUCESSÃO ======================= -->
 <div class="pane pane-scroll" id="pane-succ">
   <div class="sheet narrow" id="sheetSucc">
@@ -806,7 +847,9 @@
       <div class="frow"><div class="fl">Regime de bens<small>Define a meação: parte do patrimônio que já pertence ao cônjuge e não é herança.</small></div><div class="fi" style="width:260px"><select data-path="succ.regime"><option value="comunhao_parcial">Comunhão parcial de bens</option><option value="comunhao_universal">Comunhão universal de bens</option><option value="separacao">Separação de bens</option><option value="participacao">Participação final nos aquestos</option></select></div></div>
       <div class="frow" id="succCommonRow"><div class="fl">Parcela do patrimônio adquirida em comum<small>% dos bens comprados durante o casamento (comunhão parcial). Bens anteriores, doados ou herdados ficam fora da meação.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.commonPct" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Herdeiros<small>Descendentes, ascendentes e cônjuge, quando herdeiros. Com herdeiros necessários, metade da herança (após a meação) é indisponível: é a legítima (CC, arts. 1.789 e 1.846).</small></div><div class="fi"><input type="number" min="0" max="30" data-path="succ.heirs"></div></div>
-      <div class="frow"><div class="fl">ITCMD<small>Imposto estadual sobre a herança. Teto de 8% (Resolução do Senado nº 9/1992); desde a EC nº 132/2023, as alíquotas devem ser progressivas conforme o valor do quinhão. A alíquota efetiva depende do estado e do valor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.itcmd" data-pct="1"></div></div>
+      <div class="frow"><div class="fl">Cálculo do ITCMD<small>Por faixas: cada quinhão paga conforme a tabela do estado.</small></div><div class="fi" style="width:260px"><select data-path="succ.itcmdMode"><option value="unica">Alíquota única</option><option value="faixas">Por faixas, por herdeiro</option></select></div></div>
+      <div id="succBracketBox"><div class="card-hint">Uma linha por faixa: “até R$” e a alíquota. Deixe zero na última, que vale daí para cima. Confira a tabela em vigor no estado do inventário (em regra, o do último domicílio; imóveis, o estado onde ficam).</div><div id="succBracketRows"></div><div class="card-actions" style="padding:8px 0 12px"><button class="btn-add" id="addBracket" type="button">Adicionar faixa</button><button class="btn-add" id="succRN" type="button">Usar a tabela do RN</button></div></div>
+      <div class="frow" id="succRateRow"><div class="fl">ITCMD<small>Imposto estadual sobre a herança. Teto de 8% (Resolução do Senado nº 9/1992); desde a EC nº 132/2023, as alíquotas devem ser progressivas conforme o valor do quinhão. A alíquota efetiva depende do estado e do valor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.itcmd" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Honorários advocatícios<small>% do monte-mor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.fees" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Custas, emolumentos e certidões<small>% do monte-mor.</small></div><div class="fi suffix-wrap" data-suffix="%"><input type="text" inputmode="decimal" data-path="succ.costs" data-pct="1"></div></div>
       <div class="frow"><div class="fl">Duração do inventário<small>Meses de custo de manutenção dos bens.</small></div><div class="fi"><input type="number" min="0" max="120" data-path="succ.months"></div></div>
@@ -869,6 +912,7 @@
     <div class="form-card">
       <h3>1. Rendimentos tributáveis do ano</h3>
       <div class="frow"><div class="fl">Rendimentos anuais (salários, aluguéis etc.)</div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="irpf.anual.rend" data-money="1"></div></div>
+      <div class="frow"><div class="fl">Lucros, dividendos e outros rendimentos fora da tabela<small>Só para o imposto mínimo da alta renda. Não inclua LCI, LCA, CRI, CRA, poupança, herança e doação.</small></div><div class="fi prefix-wrap" data-prefix="R$"><input type="text" inputmode="decimal" data-path="irpf.anual.div" data-money="1"></div></div>
     </div>
 
     <div class="form-card">
@@ -977,8 +1021,20 @@
   </div>
 </div>
 
+<!-- ======================= SENHA ======================= -->
+<div class="lock" id="lockScreen" hidden>
+  <form class="lock-card" id="lockForm">
+    <h2>Asset <em>Planning</em></h2>
+    <p>Os dados deste aparelho estão protegidos por senha.</p>
+    <input type="password" id="lockPass" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
+    <button class="btn" type="submit" id="lockGo">Abrir</button>
+    <div class="toast" id="lockMsg" role="alert"></div>
+    <details><summary>Esqueci a senha</summary><p>A senha não fica guardada em lugar nenhum e não pode ser recuperada. A saída é apagar os dados deste aparelho e restaurar um backup salvo <b>sem</b> senha.</p><button class="btn-danger" type="button" id="lockWipe">Apagar os dados deste aparelho</button></details>
+  </form>
+</div>
+
 <script src="assets/chart.umd.min.js"></script>
 <script src="assets/html2pdf.bundle.min.js"></script>
-<script src="assets/app.js?v=5990f5389f"></script>
+<script src="assets/app.js?v=6f00ed3e30"></script>
 </body>
 </html>
