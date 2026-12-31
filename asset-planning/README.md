@@ -3,6 +3,7 @@
 Ferramenta de planejamento financeiro para reuniões com clientes, em PT-BR. Segue as etapas da conversa e termina
 em um diagnóstico claro, um plano de ação e um **IPS de planejamento** (o compromisso que o cliente assume).
 Tudo roda no navegador; os dados ficam no aparelho (`localStorage`) e saem por backup em arquivo.
+Aceita vários clientes por aparelho, com senha opcional (AES-GCM, chave por PBKDF2; a senha não é guardada nem recuperável).
 
 ## A reunião em sete etapas
 
@@ -11,7 +12,7 @@ Tudo roda no navegador; os dados ficam no aparelho (`localStorage`) e saem por b
 | 1 | Abertura | roteiro, cliente, documentos, percepção de risco, profissional e escopo | Quem é o cliente e o que espera? |
 | 2 | Diagnóstico | balanço, fluxo, reserva, indicadores, qualidade dos dados | Qual é a situação de hoje? |
 | 3 | Objetivos | metas de vida | O que o cliente quer realizar e até quando? |
-| 4 | Análises | caixa e dívidas, proteção, aposentadoria, meta com o aporte, sucessão | Os recursos dão conta? |
+| 4 | Análises | caixa e dívidas, proteção, aposentadoria, meta com o aporte, compra e crédito, sucessão | Os recursos dão conta? |
 | 5 | Tributação (opcional) | IRPF mensal, IRPF anual e PGBL, PGBL no longo prazo | Há eficiência tributária a avaliar? |
 | 6 | Síntese e plano | diagnóstico final, plano de ação | O que priorizar e quem faz o quê? |
 | 7 | Compromisso | compromissos, IPS, aceite | O cliente assume estes compromissos? |
@@ -64,11 +65,12 @@ Módulos de cálculo (`engine`, `irpf`, `planning`, `goals`, `debt`, `protection
 ## Build e testes
 
     python3 build.py
-    for t in core planning phase2 mc phase3 synthesis tradeoff; do node tests/test_$t.js | tail -1; done
+    for t in core planning phase2 mc phase3 synthesis tradeoff clients; do node tests/test_$t.js | tail -1; done
 
 Testes de navegador (precisam de Playwright e de `src/assets`, que já traz Chart.js, html2pdf e as fontes):
 
     NODE_PATH=$(npm root -g) node tests/browser/flow.js         # etapas, diagnóstico final, IPS e aceite
+    NODE_PATH=$(npm root -g) node tests/browser/clients.js      # vários clientes, backup, senha, ITCMD por faixas, crédito
     NODE_PATH=$(npm root -g) node tests/browser/trade.js        # meta com o aporte: exploração, adoção, IPS, versões, backup
     NODE_PATH=$(npm root -g) node tests/browser/functional.js   # fases 1 e 2
     NODE_PATH=$(npm root -g) node tests/browser/functional3.js  # fase 3

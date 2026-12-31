@@ -60,7 +60,7 @@ let fails = 0; const ok = (n, c, x) => { if (!c) { fails++; console.log('FAIL', 
   ok('sem backup: lembrete de backup visível', (await page.innerText('.data-safety-slot')).includes('Nenhum backup em arquivo'));
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#btnExportFile')]); await page.waitForTimeout(400);
   const j = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
-  ok('backup baixado como arquivo comum e com o nome do cliente', dl.suggestedFilename() === 'asset-planning-backup.json' && j.client.name === 'Cliente Pages');
+  ok('backup baixado como arquivo comum e com o nome do cliente', dl.suggestedFilename() === 'asset-planning-backup.json' && j.clients[0].state.client.name === 'Cliente Pages');
   ok('depois do backup: "Último backup: ... hoje"', (await page.innerText('.data-safety-slot')).includes('hoje'));
   // PDF sob CSP
   await go(page, 'diag', 500);

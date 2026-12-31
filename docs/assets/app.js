@@ -1,3 +1,212 @@
+/* CLIENTS:BEGIN — carteira de clientes no aparelho: um registro por cliente, senha opcional (AES-GCM) e arquivo de backup. Sem DOM.
+   Regras de segurança dos dados:
+   - o cliente aberto fica em KEY e leva o próprio id (_cid) no mesmo registro: a troca de cliente é uma gravação só, sem estado intermediário;
+   - os demais ficam em SLOT + id. Um registro só some quando a cópia nova já foi gravada;
+   - com senha, tudo é cifrado antes de ir para o armazenamento. A senha não é guardada e não há como recuperá-la. */
+const Clients = (function () {
+  "use strict";
+
+  const KEY = "asset-planning-v2", LEGACY = "bussola-aposentadoria-v1", REG = "asset-planning-clients", SLOT = "asset-planning-c:", VAULT = "asset-planning-vault";
+  const ITER = 600000, MIN_PASS = 8;
+  const KIND_ALL = "asset-planning-clients", KIND_ENC = "asset-planning-encrypted";
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const newId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const validId = (id) => typeof id === "string" && /^[a-z0-9]{2,40}$/i.test(id);
+  const cidOf = (raw) => { const m = /^\{"_cid":"([a-z0-9]{2,40})"/i.exec(raw || ""); return m ? m[1] : null; };
+  const pack = (id, state) => JSON.stringify(Object.assign({ _cid: id }, state));
+
+  /* ---------- cifra ---------- */
+  function codec(cryptoObj) {
+    const sub = cryptoObj && cryptoObj.subtle;
+    const rnd = (n) => cryptoObj.getRandomValues(new Uint8Array(n));
+    async function derive(pass, salt, iter) {
+      const k = await sub.importKey("raw", enc.encode(String(pass).normalize("NFKC")), "PBKDF2", false, ["deriveKey"]);
+      return sub.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: iter }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    }
+    async function seal(key, text, label) { const iv = rnd(12); return "enc1:" + b64(iv) + ":" + b64(await sub.encrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode(label) }, key, enc.encode(text))); }
+    async function open(key, box, label) { const p = String(box).split(":"); if (p[0] !== "enc1" || p.length !== 3) throw new Error("formato"); return dec.decode(await sub.decrypt({ name: "AES-GCM", iv: unb64(p[1]), additionalData: enc.encode(label) }, key, unb64(p[2]))); }
+    return { ok: !!sub, rnd: rnd, derive: derive, seal: seal, open: open };
+  }
+
+  /* ---------- armazenamento com senha opcional: leitura e escrita síncronas, cifra em segundo plano ---------- */
+  function createStore(ls, cryptoObj, opts) {
+    const C = codec(cryptoObj), iter = (opts && opts.iterations) || ITER;
+    let key = null, mem = {}, dirty = new Set(), running = null, onError = null;
+    const readMeta = () => { try { const m = JSON.parse(ls.getItem(VAULT)); return m && m.salt && m.check ? m : null; } catch (e) { return null; } };
+    let meta = readMeta();
+    const managed = (k) => k === KEY || k === REG || k.indexOf(SLOT) === 0;
+    const keys = () => { const out = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (managed(k)) out.push(k); } return out; };
+    const locked = () => !!meta && !key;
+    async function drain() {
+      while (dirty.size) {
+        const k = dirty.values().next().value, v = mem[k]; dirty.delete(k);
+        if (v === undefined) continue;
+        const box = await C.seal(key, v, k);
+        if (mem[k] !== v) { if (mem[k] !== undefined) dirty.add(k); continue; }
+        try { ls.setItem(k, box); } catch (e) { if (onError) onError(e); }
+      }
+    }
+    const flush = () => running || (running = drain().finally(() => { running = null; if (dirty.size) return flush(); }));
+    function get(k) { if (!meta) return ls.getItem(k); return key && mem[k] !== undefined ? mem[k] : null; }
+    function set(k, v) {
+      if (locked()) throw new Error("bloqueado");
+      if (!meta) { ls.setItem(k, v); return; }
+      mem[k] = v; dirty.add(k); flush();
+    }
+    function remove(k) { if (locked()) throw new Error("bloqueado"); delete mem[k]; dirty.delete(k); ls.removeItem(k); }
+    async function unlock(pass) {
+      const m = readMeta(); if (!m) return { ok: true, bad: [] };
+      const kk = await C.derive(pass, unb64(m.salt), m.iter);
+      try { if (await C.open(kk, m.check, VAULT) !== "ok") return { ok: false }; } catch (e) { return { ok: false }; }
+      const next = {}, bad = [];
+      for (const k of keys()) { const raw = ls.getItem(k); if (raw.indexOf("enc1:") !== 0) { next[k] = raw; continue; } try { next[k] = await C.open(kk, raw, k); } catch (e) { bad.push(k); } }
+      meta = m; key = kk; mem = next;
+      return { ok: true, bad: bad };
+    }
+    async function enable(pass) {
+      if (locked()) throw new Error("bloqueado");
+      if (String(pass).length < MIN_PASS) throw new Error("curta");
+      if (meta) await flush();
+      const plain = (k) => (meta ? mem[k] : ls.getItem(k));
+      const salt = C.rnd(16), kk = await C.derive(pass, salt, iter), check = await C.seal(kk, "ok", VAULT), src = {}, box = {};
+      for (let pass2 = 0; pass2 < 20; pass2++) {      // refaz o que mudou enquanto a cifra rodava
+        const todo = keys().filter((k) => plain(k) != null && src[k] !== plain(k)); if (!todo.length) break;
+        for (const k of todo) { src[k] = plain(k); box[k] = await C.seal(kk, src[k], k); }
+      }
+      const ks = keys().filter((k) => plain(k) != null), old = {}, oldMeta = ls.getItem(VAULT); if (ks.some((k) => src[k] !== plain(k))) throw new Error("ocupado");
+      ks.concat([LEGACY]).forEach((k) => { old[k] = ls.getItem(k); });
+      const nm = { v: 1, salt: b64(salt), iter: iter, check: check };
+      try { ls.removeItem(LEGACY); ks.forEach((k) => ls.setItem(k, box[k])); ls.setItem(VAULT, JSON.stringify(nm)); }
+      catch (e) { Object.keys(old).forEach((k) => { ls.removeItem(k); }); Object.keys(old).forEach((k) => { if (old[k] != null) ls.setItem(k, old[k]); }); if (oldMeta) ls.setItem(VAULT, oldMeta); else ls.removeItem(VAULT); throw e; }
+      const m2 = {}; ks.forEach((k) => { m2[k] = src[k]; }); meta = nm; key = kk; mem = m2; dirty = new Set();
+    }
+    async function verify(pass) { if (!meta) return true; try { return (await C.open(await C.derive(pass, unb64(meta.salt), meta.iter), meta.check, VAULT)) === "ok"; } catch (e) { return false; } }
+    async function disable(pass) {
+      if (locked() || !meta) return false;
+      if (!(await verify(pass))) return false;
+      await flush();
+      Object.keys(mem).forEach((k) => ls.setItem(k, mem[k]));
+      ls.removeItem(VAULT); meta = null; key = null; mem = {}; return true;
+    }
+    function wipe() { keys().concat([VAULT, LEGACY]).forEach((k) => ls.removeItem(k)); meta = null; key = null; mem = {}; dirty = new Set(); }
+    // outra aba gravou: atualiza a cópia em memória. Devolve "reload" quando a senha mudou lá
+    async function external(k) {
+      if (k === null || k === VAULT) return "reload";
+      if (!meta || !key || !managed(k)) return "";
+      const raw = ls.getItem(k); if (raw == null) { delete mem[k]; dirty.delete(k); return ""; }
+      try { mem[k] = await C.open(key, raw, k); } catch (e) { /* mantém a cópia atual */ }
+      return "";
+    }
+    const usedBytes = () => { let n = 0; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); n += k.length + (ls.getItem(k) || "").length; } return n; };
+    return { get: get, set: set, remove: remove, locked: locked, protectedOn: () => !!meta, cryptoOk: C.ok, unlock: unlock, relock: () => { key = null; mem = {}; dirty = new Set(); }, enable: enable, disable: disable, verify: verify, flush: flush, wipe: wipe, external: external, usedBytes: usedBytes,
+      onError: (f) => { onError = f; }, sealFile: async (text) => { const box = await C.seal(key, text, KIND_ENC); return JSON.stringify({ kind: KIND_ENC, v: 1, salt: meta.salt, iter: meta.iter, data: box }); } };
+  }
+
+  async function openFile(cryptoObj, file, pass) {
+    const C = codec(cryptoObj), it = Number(file.iter); if (!(it >= 1000 && it <= 5000000)) throw new Error("formato");
+    return JSON.parse(await C.open(await C.derive(pass, unb64(file.salt), it), file.data, KIND_ENC));
+  }
+
+  /* ---------- carteira ---------- */
+  function createBook(store) {
+    function reg() {
+      let r = null; try { r = JSON.parse(store.get(REG)); } catch (e) { r = null; }
+      const seen = {}, list = (r && Array.isArray(r.list) ? r.list : []).filter((x) => x && validId(x.id) && !seen[x.id] && (seen[x.id] = 1));
+      return { v: 1, list: list.map((x) => ({ id: x.id, name: String(x.name || "").slice(0, 80), net: isFinite(x.net) ? Number(x.net) : 0, done: isFinite(x.done) ? Number(x.done) : 0, at: typeof x.at === "string" ? x.at.slice(0, 30) : "" })) };
+    }
+    const saveReg = (r) => store.set(REG, JSON.stringify(r));
+    const currentId = () => cidOf(store.get(KEY));
+    // grava o cliente `id`; se outra aba abriu outro cliente em KEY, grava no lugar do próprio `id`, nunca por cima dele
+    function save(id, state, info) {
+      const r = reg(), e = r.list.find((x) => x.id === id), cur = currentId(), raw = pack(id, state);
+      if (!e && r.list.length && cur !== null && cur !== id) return "excluido";
+      const k = cur === null || cur === id ? KEY : SLOT + id;
+      const same = store.get(k) === raw;
+      if (!same) store.set(k, raw);
+      const meta = { id: id, name: info.name, net: info.net, done: info.done, at: same && e ? e.at : info.at };
+      if (!e || e.name !== meta.name || e.net !== meta.net || e.done !== meta.done || e.at !== meta.at) { if (e) Object.assign(e, meta); else r.list.push(meta); saveReg(r); }
+      return same ? "igual" : "salvo";
+    }
+    function read(id) { const cur = store.get(KEY); const raw = cidOf(cur) === id ? cur : store.get(SLOT + id); if (!raw) return null; try { const o = JSON.parse(raw); delete o._cid; return o; } catch (e) { return null; } }
+    // abre `id`: guarda a cópia do atual antes de qualquer outra gravação
+    function open(id) {
+      const cur = store.get(KEY), cid = cidOf(cur); if (cid === id) return read(id);
+      const next = store.get(SLOT + id); if (!next) return null;
+      if (cid) store.set(SLOT + cid, cur);
+      store.set(KEY, next); store.remove(SLOT + id);
+      return read(id);
+    }
+    function add(id, state, info) { const r = reg(); store.set(SLOT + id, pack(id, state)); r.list.push({ id: id, name: info.name, net: info.net, done: info.done, at: info.at }); saveReg(r); }
+    function drop(id) { const r = reg(); r.list = r.list.filter((x) => x.id !== id); if (currentId() === id) store.remove(KEY); store.remove(SLOT + id); saveReg(r); }
+    const exportAll = (now) => ({ kind: KIND_ALL, v: 1, exportedAt: now, clients: reg().list.map((x) => ({ id: x.id, state: read(x.id) })).filter((x) => x.state) });
+    return { reg: reg, currentId: currentId, save: save, read: read, open: open, add: add, drop: drop, exportAll: exportAll };
+  }
+
+  // Lista de clientes contida num arquivo lido: todos, ou um backup antigo de um cliente só. null = não é um backup desta ferramenta
+  function parseBackup(o) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+    if (o.kind === KIND_ALL) return (Array.isArray(o.clients) ? o.clients : []).filter((x) => x && x.state && typeof x.state === "object").slice(0, 500).map((x) => ({ id: validId(x.id) ? x.id : null, state: x.state }));
+    if (o.profile && (o.assets || o.cashflow || o.diag)) { const s = Object.assign({}, o); delete s._cid; return [{ id: null, state: s }]; }
+    return null;
+  }
+  const isEncrypted = (o) => !!(o && o.kind === KIND_ENC && o.salt && o.data);
+
+  return { KEY, LEGACY, REG, SLOT, VAULT, MIN_PASS, createStore, createBook, openFile, parseBackup, isEncrypted, newId, cidOf };
+})();
+if (typeof module !== "undefined") module.exports = Clients;
+/* CLIENTS:END */
+
+/* CREDIT:BEGIN — comprar um bem à vista, financiado (Price ou SAC) ou por consórcio. Valores nominais, mês a mês. Puro, sem DOM.
+   Comparação: valor presente, à taxa do dinheiro investido, de tudo o que sai do bolso até o fim de cada contrato. */
+const Credit = (function () {
+  "use strict";
+  const pos = (x) => (isFinite(x) ? Math.max(0, x) : 0);
+  const monthly = (pct) => Math.pow(1 + pct / 100, 1 / 12) - 1;
+
+  function price(P, i, n) { const pmt = i === 0 ? P / n : P * i / (1 - Math.pow(1 + i, -n)); return Array.from({ length: n }, () => pmt); }
+  function sac(P, i, n) { const a = P / n, out = []; for (let k = 0; k < n; k++) out.push(a + (P - a * k) * i); return out; }
+
+  /* Consórcio: a dívida é um percentual da carta (100% + administração + fundo de reserva), pago em n cotas iguais desse percentual;
+     carta e parcelas sobem juntas a cada 12 meses. O lance é pago na contemplação e abate as últimas parcelas. */
+  function consortium(c) {
+    const n = Math.max(1, Math.round(c.consMonths)), m = Math.min(n, Math.max(1, Math.round(c.contemp))), g = c.adj / 100;
+    const total = 1 + pos(c.adm) / 100 + pos(c.reserve) / 100, letterAt = (k) => pos(c.value) * Math.pow(1 + g, Math.floor((k - 1) / 12));
+    const quota = total / n, flows = [], rents = []; let left = total, bidPaid = 0;
+    for (let k = 1; k <= n; k++) {
+      const q = Math.min(quota, left); left -= q; let f = q * letterAt(k);
+      if (k === m && pos(c.bid) > 0) { bidPaid = Math.min(pos(c.bid), left * letterAt(k)); left -= bidPaid / letterAt(k); f += bidPaid; }
+      flows.push(f); rents.push(k <= m ? pos(c.rent) * Math.pow(1 + g, Math.floor((k - 1) / 12)) : 0);
+    }
+    while (flows.length && flows[flows.length - 1] < 1e-9) { flows.pop(); }
+    return { flows: flows, rents: rents.slice(0, m), letter: letterAt(m), month: m, bidPaid: bidPaid, first: quota * letterAt(1), last: flows.length };
+  }
+
+  const pv = (flows, j) => flows.reduce((t, f, k) => t + f / Math.pow(1 + j, k + 1), 0);
+  const sum = (a) => a.reduce((t, x) => t + x, 0);
+
+  function analyze(c, oppPct) {
+    const value = pos(c.value), down = Math.min(value, pos(c.down)), P = value - down, n = Math.max(1, Math.round(c.months)), i = monthly(pos(c.cet)), j = monthly(pos(oppPct));
+    const fin = (key, label, flows) => ({ key: key, label: label, upfront: down, first: flows[0], last: flows[flows.length - 1], max: Math.max.apply(null, flows), months: flows.length, total: down + sum(flows), pv: down + pv(flows, j), flows: flows, interest: sum(flows) - P, ready: 0 });
+    const cs = consortium(c), rent = sum(cs.rents), regular = cs.flows.map((f, k) => (k + 1 === cs.month ? f - cs.bidPaid : f));
+    const list = [
+      { key: "vista", label: "À vista", upfront: value, first: 0, last: 0, max: 0, months: 0, total: value, pv: value, flows: [], interest: 0, ready: 0 },
+      fin("price", "Financiamento Price", price(P, i, n)), fin("sac", "Financiamento SAC", sac(P, i, n)),
+      { key: "cons", label: "Consórcio", upfront: 0, first: cs.first, last: regular[regular.length - 1], max: Math.max.apply(null, regular), months: cs.last, total: sum(cs.flows) + rent, pv: pv(cs.flows, j) + pv(cs.rents, j), flows: regular, interest: null, ready: cs.month, bidPaid: cs.bidPaid, rent: rent, letter: cs.letter }
+    ];
+    return { list: list, P: P, i: i, j: j, best: value > 0 ? list.reduce((a, b) => (b.pv < a.pv - 0.005 ? b : a)).key : null };
+  }
+  // A contemplação é por sorteio ou lance: o mesmo consórcio em meses diferentes
+  function contemplation(c, oppPct) {
+    const n = Math.max(1, Math.round(c.consMonths));
+    return [1, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n].filter((m, k, a) => m >= 1 && a.indexOf(m) === k).map((m) => { const x = analyze(Object.assign({}, c, { contemp: m }), oppPct).list[3]; return { month: m, pv: x.pv, total: x.total, rent: x.rent }; });
+  }
+  return { analyze, contemplation, consortium, price, sac, monthly };
+})();
+if (typeof module !== "undefined") module.exports = Credit;
+/* CREDIT:END */
+
 /* ENGINE:BEGIN — puro, sem DOM. Valores em R$ de hoje (poder de compra constante). */
 const Engine = (function () {
   "use strict";
@@ -91,22 +300,24 @@ const Engine = (function () {
       protect: {
         deps: 2, supportYears: 15, survivorIncome: 8000, needPct: 75, pension: 0,
         finalFixed: 20000, estatePct: 4, debtsPaid: true, transitionMonths: 6, includeEducation: true, existingLife: 0,
-        disabPension: 0, careMonthly: 0, careYears: 20, existingDisab: 0, usePct: 0, rate: 3
+        disabPension: 0, careMonthly: 0, careYears: 20, existingDisab: 0, usePct: 0, rate: 3,
+        illMonths: 24, illExtra: 0, existingIll: 0
       },
       meeting: { date: "", participants: "", purpose: "", docs: { extratos: false, irpf: false, dividas: false, apolices: false, previdencia: false, imoveis: false, despesas: false, testamento: false },
-        seen: { open: false, diag: false, obj: false, cx: false, prot: false, apos: false, succ: false, irm: false, ira: false, pgbl: false, syn: false, plan: false, ips: false } },
+        seen: { open: false, diag: false, obj: false, cx: false, prot: false, apos: false, cred: false, succ: false, irm: false, ira: false, pgbl: false, syn: false, plan: false, ips: false } },
       risk: { tolerance: "", drawdown: 20, notes: "" },
       ips: { status: "rascunho", acceptedOn: "", acceptedVersion: 0, reviewMonths: 12, coverageMin: 90, reserveMonths: null, drawdownTrigger: 20, spendCut: 10, events: "mudança de emprego ou de renda; nascimento ou saída de dependente; herança, venda ou compra relevante de bens; separação ou falecimento; mudança relevante na legislação tributária.", profileDate: "", investmentPolicy: "", notes: "" },
       commitments: [],
       redirects: [],
       mc: { sims: 2000, vol: 10, dist: "normal", seed: 1, scenario: "atual" },
-      succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null },
+      succ: { spouse: true, regime: "comunhao_parcial", commonPct: 100, heirs: 2, itcmd: 4, fees: 4, costs: 1.5, months: 6, carry: 1500, pensionOverride: null, itcmdMode: "unica", brackets: [] },
+      credit: { value: 500000, down: 100000, cet: 12, months: 360, consMonths: 180, adm: 18, reserve: 2, adj: 5, contemp: 60, bid: 100000, rent: 2000, opp: null },
       versions: [],
       pro: { name: "", cert: "", cvm: "nao", cvmNo: "", intermediary: "", ombudsman: "", scope: "", fee: "", conflicts: "" },
       irpf: {
         vig: "2026",
         mensal: { rend: 25000, inss: 900, dep: 0, pensao: 0, outras: 0 },
-        anual: { rend: 300000, irrf: 68000, inss: 11000, dep: 0, instr: 0, med: 10000, outras: 0, aporte: null },
+        anual: { rend: 300000, irrf: 68000, inss: 11000, dep: 0, instr: 0, med: 10000, outras: 0, aporte: null, div: 0 },
         proj: { renda: 300000, pct: 12, cdi: 10.5, taxa: 0.5, anos: 15, aliq: 27.5 }
       }
     };
@@ -123,6 +334,7 @@ const Engine = (function () {
     memos: { title: "", frame: "planejamento", problem: "", evidence: "", alternatives: "", chosen: "", assumptions: "", risks: "", inaction: "", owner: "", review: "", actionId: 0 },
     phaseRows: { ageFrom: 75, pct: 100, health: 0, label: "" },
     taxRows: { label: "", kind: "tributavel", value: 0, gainPct: 50, regime: "regressivo", years: 10, monthly: 0 },
+    brackets: { upTo: 0, rate: 0 },   // ITCMD por faixas: até `upTo` (0 = sem limite), alíquota em %
     goals: { label: "", kind: "outro", amount: 0, year: 0, priority: "importante", saved: 0, rate: null },
     commitments: { text: "", kind: "outro", value: 0, freq: "mensal", due: "", owner: "cliente", include: true, source: "", review: "" },
     // parte do aporte da aposentadoria destinada a uma meta: `months` meses a partir de hoje, ou até a aposentadoria se after = "fora"
@@ -214,6 +426,13 @@ const Engine = (function () {
     out.succ.months = Math.min(120, Math.max(0, Math.round(out.succ.months)));
     out.succ.heirs = Math.min(30, Math.max(0, Math.round(out.succ.heirs)));
     out.succ.carry = Math.max(0, out.succ.carry);
+    if (["unica", "faixas"].indexOf(out.succ.itcmdMode) === -1) out.succ.itcmdMode = "unica";
+    out.succ.brackets = out.succ.brackets.slice(0, 8); out.succ.brackets.forEach(function (b) { b.upTo = Math.max(0, b.upTo); b.rate = Math.min(30, Math.max(0, b.rate)); });
+    Object.keys(out.credit).forEach(function (k) { if (out.credit[k] != null) out.credit[k] = Math.max(0, out.credit[k]); });
+    ["cet", "adm", "reserve", "adj"].forEach(function (k) { out.credit[k] = Math.min(200, out.credit[k]); });
+    ["months", "consMonths"].forEach(function (k) { out.credit[k] = Math.min(600, Math.max(1, Math.round(out.credit[k]) || 1)); });
+    out.credit.contemp = Math.min(600, Math.max(1, Math.round(out.credit.contemp) || 1));
+    ["illMonths", "illExtra", "existingIll"].forEach(function (k) { out.protect[k] = Math.max(0, out.protect[k]); });
     if (!(raw && raw.protect)) Object.assign(out.protect, { deps: 0, supportYears: 10, survivorIncome: 0, needPct: 75, pension: 0, finalFixed: 0, estatePct: 0, transitionMonths: 6, existingLife: 0, disabPension: 0, careMonthly: 0, existingDisab: 0, usePct: 0 }); // estado antigo: não injeta números de exemplo
     out.commitments.forEach(function (c) { if (c.review && !DATE_RE.test(c.review)) c.review = ""; });
     out.redirects.forEach(function (r) {
@@ -224,6 +443,22 @@ const Engine = (function () {
     out.versions = sanitizeVersions(raw && raw.versions);
     out.meta.version = 7;
     return out;
+  }
+
+  /* Plano em branco para um cliente novo: sem nenhum número de exemplo. As taxas, os prazos de regra e as alíquotas de partida ficam. */
+  function blankState() {
+    const d = defaultState();
+    d.profile = { currentAge: 40, retireAge: 65, horizonAge: 95 };
+    Object.keys(d.assets).forEach(function (k) { d.assets[k] = 0; });
+    Object.assign(d.cashflow, { income: 0, expense: 0, executed: 0, desiredWithdrawal: 0, minLegacy: 0 });
+    d.diag.bsAssets = []; d.diag.bsLiabilities = []; d.diag.flow = []; d.goals = []; d.extraMonthly = []; d.extraAnnual = []; d.retIncome = [];
+    Object.keys(d.quality).forEach(function (k) { d.quality[k] = "pendente"; });
+    Object.assign(d.debtPlan, { extra: 0, lump: 0 });
+    Object.assign(d.protect, { deps: 0, supportYears: 10, survivorIncome: 0, finalFixed: 0, existingLife: 0 });
+    Object.assign(d.succ, { spouse: false, heirs: 0, carry: 0 });
+    Object.assign(d.credit, { value: 0, down: 0, bid: 0, rent: 0 });
+    Object.assign(d.irpf.mensal, { rend: 0, inss: 0 }); Object.assign(d.irpf.anual, { rend: 0, irrf: 0, inss: 0, med: 0 }); d.irpf.proj.renda = 0;
+    return normalizeState(d);
   }
 
   function sanitizeVersions(list) {
@@ -625,7 +860,7 @@ const Engine = (function () {
     });
   }
 
-  return { setClock, monthsLeft, redirectFlows, redirectNow, redirectedNow, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
+  return { setClock, monthsLeft, redirectFlows, redirectNow, redirectedNow, monthStartISO, setTaxProvider, spendingProfile, monteCarlo, sequenceDemo, invNorm, MAX_VERSIONS, parseLocaleNumber, defaultState, blankState, normalizeState, validate, capacityOf, ratesOf, analyze, paths, ledger, sensitivity, stress, exhaustAge, SENS_SHIFTS, annualToMonthly, realRate, ROW_SCHEMAS, ENUMS, QUALITY };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 /* ENGINE:END */
@@ -737,6 +972,16 @@ const Irpf = (function () {
     };
   }
 
+  /* ---------- imposto mínimo da alta renda (IRPFM, Lei 15.270/2025) ----------
+     Alíquota de 0% a 10%, crescente entre R$ 600 mil e R$ 1,2 milhão de renda total no ano; paga-se só o que exceder o IR já devido.
+     Simplificação: não aplica o redutor pelo imposto pago na empresa, que pode diminuir ou zerar o adicional. */
+  function minimum(total, regular, vig) {
+    const from = TAX[vig].annual.minTaxFrom;
+    if (from == null || !(total > from)) return { applies: false, total: total, rate: 0, due: 0, extra: 0 };
+    const rate = Math.min(0.10, (total / 60000 - 10) / 100), due = total * rate;
+    return { applies: true, total: total, rate: rate, due: due, extra: Math.max(0, due - regular) };
+  }
+
   /* ---------- PGBL × investimento comum no longo prazo ---------- */
   function pgblRate(years) { return years > 10 ? 0.10 : years > 8 ? 0.15 : years > 6 ? 0.20 : years > 4 ? 0.25 : years > 2 ? 0.30 : 0.35; }
   function fixedIncomeRate(years) { return years <= 1 ? 0.175 : 0.15; }
@@ -801,7 +1046,7 @@ const Irpf = (function () {
     return { tau: value > 0 ? tax / value : 0, manual: false, parts: parts, value: value, tax: tax };
   }
 
-  return { TAX, REGRESSIVE, tableTax, monthly, annual, project, pgblRate, fixedIncomeRate, progressiveRate, withdrawalTax };
+  return { minimum, TAX, REGRESSIVE, tableTax, monthly, annual, project, pgblRate, fixedIncomeRate, progressiveRate, withdrawalTax };
 })();
 if (typeof module !== "undefined") module.exports = Irpf;
 /* IRPF:END */
@@ -1341,8 +1586,19 @@ const Protection = (function () {
     disability.coverage = disability.need > 0 ? Math.min(2, disability.resources / disability.need) : null;
     disability.status = status(disability.coverage);
 
+    // --- doença grave: tempo de tratamento sem renda do trabalho, mais gastos não cobertos pelo plano de saúde
+    const illness = { parts: [
+      { key: "renda", label: "Custo de vida durante o tratamento", value: monthlyGap * pos(p.illMonths) },
+      { key: "extra", label: "Tratamento e despesas não cobertas", value: pos(p.illExtra) }
+    ] };
+    illness.need = illness.parts.reduce((t, x) => t + x.value, 0);
+    illness.resources = resourcesBase + pos(p.existingIll);
+    illness.gap = Math.max(0, illness.need - illness.resources);
+    illness.coverage = illness.need > 0 ? Math.min(2, illness.resources / illness.need) : null;
+    illness.status = status(illness.coverage);
+
     const hasDependents = num(p.deps) > 0 || num(p.survivorIncome) > 0;
-    return { death: death, disability: disability, hasDependents: hasDependents, inputs: { debtTotal: debtTotal, expense: expense, essential: essential, estate: estate, educ: educ, liquidUsable: liquidUsable, retirementShare: retirementShare } };
+    return { death: death, disability: disability, illness: illness, hasDependents: hasDependents, inputs: { debtTotal: debtTotal, expense: expense, essential: essential, estate: estate, educ: educ, liquidUsable: liquidUsable, retirementShare: retirementShare } };
   }
 
   return { analyze, annuityPV, status };
@@ -1366,6 +1622,16 @@ const Succession = (function () {
     judicial: { fees: 6, costs: 2, months: 24, label: "Judicial (litígio, incapazes ou sem consenso)" }
   };
 
+  // Só o RN vem pronto, de fonte secundária (o texto oficial precisa ser confirmado na SEFAZ); os demais estados são digitados. upTo 0 = sem limite
+  const BRACKET_PRESETS = { RN: { label: "Rio Grande do Norte", source: "Lei estadual nº 5.887/1989, art. 7º, com a redação da Lei nº 9.993/2015", rows: [{ upTo: 500000, rate: 3 }, { upTo: 1000000, rate: 4 }, { upTo: 3000000, rate: 5 }, { upTo: 0, rate: 6 }] } };
+  // Imposto progressivo: cada alíquota só alcança a parte do valor dentro da própria faixa. Acima da última faixa vale a última alíquota
+  function progressive(value, rows) {
+    const list = (rows || []).filter((r) => r.rate >= 0).map((r) => ({ lim: r.upTo > 0 ? r.upTo : Infinity, rate: r.rate })).sort((a, b) => a.lim - b.lim);
+    let prev = 0, tax = 0;
+    list.forEach((r, i) => { const lim = i === list.length - 1 ? Infinity : r.lim; tax += Math.max(0, Math.min(value, lim) - prev) * r.rate / 100; prev = Math.max(prev, Math.min(lim, 1e15)); });
+    return tax;
+  }
+
   /* ctx = { bs (Planning.balanco), protection (opcional: usa protect.existingLife como seguro fora do inventário) }
      Estimativa para o falecimento de quem é titular do patrimônio cadastrado. */
   function analyze(s, ctx, overrides) {
@@ -1380,7 +1646,9 @@ const Succession = (function () {
     const commonShare = c.regime === "comunhao_universal" ? 1 : pos(c.commonPct) / 100;
     const meacao = community ? monte * 0.5 * Math.min(1, commonShare) : 0;
     const base = Math.max(0, monte - meacao);                      // base do ITCMD (herança, sem a meação)
-    const itcmd = base * pos(c.itcmd) / 100;
+    // por faixas: a base é dividida em quinhões iguais, um por herdeiro, e cada quinhão paga pela tabela
+    const byBracket = c.itcmdMode === "faixas" && c.brackets && c.brackets.length > 0, shares = Math.max(1, Math.round(pos(c.heirs)));
+    const itcmd = byBracket ? shares * progressive(base / shares, c.brackets) : base * pos(c.itcmd) / 100;
     const fees = monte * pos(c.fees) / 100;                         // honorários e custas sobre o monte-mor
     const costs = monte * pos(c.costs) / 100;
     const carry = pos(c.carry) * pos(c.months);
@@ -1395,7 +1663,7 @@ const Succession = (function () {
     return {
       assets: assets, pension: pension, pensionAuto: pensionAuto, pensionIsOverride: c.pensionOverride != null, life: life, debts: debts,
       monte: monte, meacao: meacao, base: base, community: !!community, legitima: base * 0.5, heirs: c.heirs,
-      itcmd: itcmd, fees: fees, costs: costs, carry: carry, total: total, totalPct: monte > 0 ? total / monte * 100 : null,
+      byBracket: byBracket, shares: shares, itcmdRate: base > 0 ? itcmd / base * 100 : 0, itcmd: itcmd, fees: fees, costs: costs, carry: carry, total: total, totalPct: monte > 0 ? total / monte * 100 : null,
       liquidOutside: outside, liquidInside: liquidInsideEstate, gap: gap, gapAfterRelease: gapAfterRelease,
       coverage: total > 0 ? Math.min(2, outside / total) : null,
       illiquid: illiquid, illiquidShare: illiquid / estateAssets * 100,
@@ -1411,10 +1679,10 @@ const Succession = (function () {
 
   // Quanto o custo e a lacuna mudam com a alíquota do ITCMD (varia por estado, em geral entre 2% e 8%).
   function sensitivity(s, ctx, rates) {
-    return (rates || [2, 4, 6, 8]).map(function (r) { const a = analyze(s, ctx, { itcmd: r }); return { itcmd: r, total: a.total, gap: a.gap, totalPct: a.totalPct }; });
+    return (rates || [2, 4, 6, 8]).map(function (r) { const a = analyze(s, ctx, { itcmd: r, itcmdMode: "unica" }); return { itcmd: r, total: a.total, gap: a.gap, totalPct: a.totalPct }; });
   }
 
-  return { analyze, sensitivity, REGIME_LABEL, PRESETS, PENSION_RE };
+  return { analyze, sensitivity, progressive, BRACKET_PRESETS, REGIME_LABEL, PRESETS, PENSION_RE };
 })();
 if (typeof module !== "undefined") module.exports = Succession;
 /* SUCCESSION:END */
@@ -1481,7 +1749,7 @@ const Versions = (function (E, P, G, D, R, S) {
     ["goalsCfg.realReturn", "Retorno real das metas", "pct"], ["debtPlan.extra", "Recurso extra para dívidas", "money"], ["debtPlan.strategy", "Estratégia de quitação", "text"], ["debtPlan.altReturn", "Retorno líquido da alternativa", "pct"],
     ["protect.needPct", "Proteção: % do custo mantido", "pct"], ["protect.survivorIncome", "Proteção: renda do cônjuge", "money"], ["protect.supportYears", "Proteção: anos de sustento", "int"],
     ["protect.existingLife", "Proteção: capital existente (morte)", "money"], ["protect.existingDisab", "Proteção: capital existente (invalidez)", "money"],
-    ["mc.vol", "Volatilidade (Monte Carlo)", "pct"], ["succ.itcmd", "Sucessão: ITCMD", "pct"], ["succ.regime", "Sucessão: regime de bens", "text"], ["succ.months", "Sucessão: prazo do inventário (meses)", "int"],
+    ["mc.vol", "Volatilidade (Monte Carlo)", "pct"], ["succ.itcmd", "Sucessão: ITCMD", "pct"], ["succ.itcmdMode", "Sucessão: forma de cálculo do ITCMD", "text"], ["protect.illMonths", "Proteção: meses de tratamento (doença grave)", "int"], ["credit.value", "Crédito: valor do bem", "money"], ["credit.cet", "Crédito: CET do financiamento", "pct"], ["succ.regime", "Sucessão: regime de bens", "text"], ["succ.months", "Sucessão: prazo do inventário (meses)", "int"],
     ["diag.shocks", "Choques previsíveis da reserva", "money"], ["diag.monthsOverride", "Meses de reserva (manual)", "num1"]
   ];
   const LISTS = [
@@ -1960,27 +2228,43 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* ================= estado e persistência ================= */
+  // As funções de Clients gravam um cliente por registro; ver src/clients.js
+  const store = Clients.createStore(localStorage, window.crypto), book = Clients.createBook(store);
+  let clientId = null;
   function loadState() {
     try {
-      const raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY);
+      if (store.locked()) return Engine.normalizeState(null);
+      const raw = store.get(KEY) || (store.protectedOn() ? null : localStorage.getItem(LEGACY));
+      clientId = book.currentId();
+      if (!raw && book.reg().list.length) { const id = book.reg().list[0].id, s = book.open(id); if (s) { clientId = id; return Engine.normalizeState(s); } }
+      // plano gravado por uma versão anterior aberta em outra aba (sem id): volta a ser o cliente que ficou sem registro
+      if (!clientId) { const orphan = raw && book.reg().list.find((x) => !book.read(x.id)); clientId = orphan ? orphan.id : Clients.newId(); }
       return Engine.normalizeState(raw ? JSON.parse(raw) : null);
-    } catch (e) { return Engine.normalizeState(null); }
+    } catch (e) { clientId = clientId || Clients.newId(); return Engine.normalizeState(null); }
   }
   let state = loadState();
   let saveTimer = null;
+  const infoOf = (s) => ({ name: s.client.name || "", net: Planning.balanco(s).net, done: Synthesis.stages(s, Object.keys(s.meeting.seen).filter((k) => s.meeting.seen[k])).list.filter((x) => x.done).length, at: new Date().toISOString() });
   function saveNow() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (store.locked()) return false;
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      if (book.save(clientId, state, infoOf(state)) === "excluido") { $("saveIndicator").textContent = "Este cliente foi excluído em outra aba: as mudanças daqui não estão sendo salvas."; return false; }
       try { localStorage.removeItem(LEGACY); } catch (e) { /* ignore */ }
-      $("saveIndicator").textContent = "Salvo automaticamente às " + new Date().toLocaleTimeString("pt-BR");
-    } catch (e) { $("saveIndicator").textContent = "Não foi possível salvar: o armazenamento deste navegador está bloqueado."; }
+      $("saveIndicator").textContent = "Salvo automaticamente às " + new Date().toLocaleTimeString("pt-BR"); return true;
+    } catch (e) { saveFailed(e); return false; }
   }
+  function saveFailed(e) {
+    const full = e && /quota/i.test(e.name + e.message), msg = full ? "O espaço deste navegador acabou e a última mudança NÃO foi salva. Salve um backup e apague versões ou clientes antigos." : "Não foi possível salvar: o armazenamento deste navegador está bloqueado.";
+    $("saveIndicator").textContent = msg; const t = $("clientToast"); if (t) t.textContent = msg;
+  }
+  store.onError(saveFailed);
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 250); }
   let rowSeq = 1;
   let settledMsg = "";   // aviso de decisão concluída no vencimento (ver settleDecisions)
   function recomputeRowSeq() {
     rowSeq = 1;
-    [state.extraMonthly, state.extraAnnual, state.retIncome, state.actions, state.memos, state.diag.bsAssets, state.diag.bsLiabilities, state.diag.flow, state.goals, state.phaseRows, state.taxRows, state.commitments, state.redirects].forEach((l) => l.forEach((r) => { rowSeq = Math.max(rowSeq, (r.id || 0) + 1); }));
+    [state.succ.brackets, state.extraMonthly, state.extraAnnual, state.retIncome, state.actions, state.memos, state.diag.bsAssets, state.diag.bsLiabilities, state.diag.flow, state.goals, state.phaseRows, state.taxRows, state.commitments, state.redirects].forEach((l) => l.forEach((r) => { rowSeq = Math.max(rowSeq, (r.id || 0) + 1); }));
   }
   recomputeRowSeq();
 
@@ -2170,6 +2454,10 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   const todayISO = () => new Date().toLocaleDateString("sv-SE");
 
   const CARD_UI = {
+    brackets: {
+      path: "succ.brackets", box: "succBracketRows", add: "addBracket", empty: "Nenhuma faixa: enquanto estiver vazio, vale a alíquota única.", table: true,
+      make: () => ({ upTo: 0, rate: 0 }), fields: [{ k: "upTo", l: "Até (R$)", t: "money" }, { k: "rate", l: "Alíquota %", t: "pct", w: 130 }]
+    },
     bsAssets: {
       path: "diag.bsAssets", box: "bsAssetsRows", add: "addBsAsset", empty: "Nenhum ativo cadastrado.", table: true,
       make: () => ({ label: "", value: 0, liq: "longa", purpose: "aposentadoria", quality: "declarada" }),
@@ -2667,7 +2955,10 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     $("capacityNote").textContent = "Capacidade de poupança (receita − despesa): " + money(cap) + (cap < 0 ? " — as despesas superam a receita" : "");
     const net = a.illiquid + a.liquid - a.debts;
     $("kpiTotal").textContent = money(net);
-    $("kpiTotalSub").textContent = "Ativos " + money(a.illiquid + a.liquid) + " · dívidas " + money(a.debts);
+    // mesmo rótulo, mesmo número: "Patrimônio líquido" é sempre o do Diagnóstico. Aqui entra só o que serve à aposentadoria, e a diferença fica explicada
+    const bsNet = Planning.balanco(state).net, sameNet = Math.abs(bsNet - net) < 0.5, noBs = !state.diag.bsAssets.length && !state.diag.bsLiabilities.length;
+    $("kpiTotalLab").textContent = sameNet || noBs ? "Patrimônio líquido hoje" : "Patrimônio neste plano";
+    $("kpiTotalSub").textContent = sameNet || noBs ? "Ativos " + money(a.illiquid + a.liquid) + " · dívidas " + money(a.debts) : "Líquido total no Diagnóstico: " + money(bsNet) + (bsNet > net ? ", que inclui reserva e outros objetivos" : "; confira se os dados foram sincronizados");
     $("kpiReserve").textContent = money(a.liquid);
     const ok = !v.errors.length;
     $("kpiYearsToRetire").textContent = ok ? p.retireAge - p.currentAge : "—";
@@ -2675,7 +2966,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     $("kpiCapacity").textContent = money(c.executed);
     $("kpiCapacitySub").textContent = c.executed < cap - 1 ? "Capacidade de " + money(cap) + ": folga de " + money(cap - c.executed) : c.executed > cap + 1 ? "Acima da capacidade informada (" + money(cap) + ")" : "Igual à capacidade de poupança";
     $("minLegacyHint").textContent = "R$ de hoje, aos " + p.horizonAge + " anos";
-    $("whoLine").textContent = state.client.name || "";
+    $("whoLine").textContent = state.client.name || "Sem nome";
     renderAllocation();
     $("timelineViz").innerHTML = timelineSVG(true);
     $("timelineBig").innerHTML = timelineSVG(false) + '<div style="display:flex;gap:14px;font-size:11px;color:var(--ink-secondary);margin-top:6px;flex-wrap:wrap;"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + cssVar("--series-1") + ';margin-right:5px;"></span>Acumulação</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + cssVar("--brand") + ';margin-right:5px;"></span>Aposentadoria</span></div>';
@@ -2735,7 +3026,8 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     if (f.aporteClamped) b += '<div class="banner warn">O aporte informado excede o teto legal; a simulação usa <b>' + money2(a.aporte) + "</b> (" + Math.round(T.pgblRate * 100) + "% dos rendimentos).</div>";
     if (f.instrCapped) b += '<div class="banner warn">As despesas com instrução excedem o limite de ' + money2(f.instrCap) + "; apenas esse valor foi deduzido.</div>";
     if (f.simplifiedBeatsPgbl) b += '<div class="banner warn"><b>O modelo simplificado resulta em menos imposto</b> do que o completo com PGBL neste perfil. O PGBL só é dedutível no modelo completo; nesse caso ele não gera economia no ano.</div>';
-    if (f.minTax) b += '<div class="banner err"><b>Imposto mínimo (IRPFM).</b> Rendimentos anuais acima de ' + money(T.minTaxFrom) + " podem ter tributação mínima adicional (Lei 15.270/2025), que esta simulação não calcula. Valide com o contador.</div>";
+const mt = Irpf.minimum(inp.rend + nn(m.div), a.best.tax, vig), mtP = Irpf.minimum(inp.rend + nn(m.div), a.P.tax, vig);
+    if (mt.applies) b += '<div class="banner err"><b>Imposto mínimo da alta renda (IRPFM).</b> Com ' + money(mt.total) + " de renda no ano, a alíquota mínima é " + pct2(mt.rate * 100) + " (" + money(mt.due) + "). " + (mt.extra > 0 ? "Faltam <b>" + money(mt.extra) + "</b> além do IR do melhor modelo sem PGBL." + (a.saving > 0 ? " O PGBL não reduz esse piso: com ele o adicional sobe para " + money(mtP.extra) + ", e o ganho do ano pode sumir." : "") : "O IR pela tabela já supera esse piso: nada a acrescentar.") + " Estimativa sem o redutor pelo imposto pago na empresa e sem outros créditos; valide com o contador.</div>";
     if (a.saving > 0 && a.bestKey === "S") b += '<div class="banner info">Economia calculada contra o modelo simplificado, que é o melhor sem PGBL neste perfil.</div>';
     $("iraBanners").innerHTML = b;
 
@@ -3382,6 +3674,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
 
   /* ================= ABA · PROTEÇÃO ================= */
   function protCard(title, r, sub, kind) {
+    const have = kind === "death" ? state.protect.existingLife : kind === "illness" ? state.protect.existingIll : state.protect.existingDisab;
     const st = { ok: ["good", "Coberta"], warn: ["warning", "Cobertura parcial"], crit: ["critical", "Lacuna relevante"], na: ["neutral", "Sem necessidade calculada"] }[r.status];
     const color = { ok: "status-good", warn: "status-warning", crit: "status-critical", na: "ink-muted" }[r.status];
     const cov = r.coverage == null ? 0 : Math.min(100, r.coverage * 100);
@@ -3390,24 +3683,25 @@ if (typeof module !== "undefined") module.exports = Synthesis;
       '<div class="meter"><div class="track" style="background:var(--surface-2)"></div><div class="fill" style="width:' + cov + "%;background:var(--" + color + ')"></div></div>' +
       '<div style="margin-bottom:10px"><span class="badge ' + st[0] + '">' + st[1] + '</span> <span class="sub-note">' + (r.coverage == null ? "" : "recursos cobrem " + Math.round(r.coverage * 100) + "% da necessidade") + "</span></div>" +
       r.parts.filter((p) => p.value > 0).map((p) => irRow(esc(p.label), money(p.value))).join("") + irRow("<b>Necessidade total</b>", "<b>" + money(r.need) + "</b>") +
-      irRow("(−) Recursos disponíveis", "−" + money(r.resources - (kind === "death" ? state.protect.existingLife : state.protect.existingDisab))) +
-      irRow("(−) Cobertura já contratada", "−" + money(kind === "death" ? state.protect.existingLife : state.protect.existingDisab)) + "</div>";
+      irRow("(−) Recursos disponíveis", "−" + money(r.resources - have)) +
+      irRow("(−) Cobertura já contratada", "−" + money(have)) + "</div>";
   }
   function renderProt() {
     const bs = Planning.balanco(state), fl = Planning.fluxo(state, bs);
     const v = Engine.validate(state), an = v.errors.length ? null : Engine.analyze(state, 0);
     const g = Goals.analyze(state, fl, bs, new Date(), an), r = Protection.analyze(state, { fl, bs, goals: g }), p = state.protect;
     const chip = (t, x) => '<span class="sum-chip"><span>' + t + "</span><b class=\"" + (x.gap > 0 ? "neg" : "pos") + "\">" + (x.gap > 0 ? "lacuna " + money(x.gap) : "sem lacuna") + "</b></span>";
-    $("protSticky").innerHTML = chip("Morte", r.death) + chip("Invalidez", r.disability) + '<span class="sum-chip"><span>Recursos</span><b>' + money(r.death.resources - p.existingLife) + "</b></span>";
+    $("protSticky").innerHTML = chip("Morte", r.death) + chip("Invalidez", r.disability) + chip("Doença grave", r.illness) + '<span class="sum-chip"><span>Recursos</span><b>' + money(r.death.resources - p.existingLife) + "</b></span>";
     $("protKpis").innerHTML =
       tileHTML("Lacuna em caso de morte", r.death.gap > 0 ? money(r.death.gap) : "Sem lacuna", "necessidade " + money(r.death.need), r.death.gap > 0 ? "neg" : "") +
       tileHTML("Lacuna em caso de invalidez", r.disability.gap > 0 ? money(r.disability.gap) : "Sem lacuna", "necessidade " + money(r.disability.need), r.disability.gap > 0 ? "neg" : "") +
       tileHTML("Recursos que a família usaria", money(r.death.resources - p.existingLife), "reserva e outros objetivos" + (r.inputs.retirementShare > 0 ? " + " + money(r.inputs.retirementShare) + " da aposentadoria" : "")) +
-      tileHTML("Cobertura já contratada", money(p.existingLife), "morte · invalidez " + money(p.existingDisab));
-    $("protResult").innerHTML = '<div class="prot-grid">' + protCard("Em caso de morte", r.death, "Dinheiro para a família manter o rumo sem a renda de quem falece.", "death") + protCard("Em caso de invalidez", r.disability, "Dinheiro para sustentar a casa e o cuidado até a aposentadoria.", "disab") + "</div>";
+      tileHTML("Cobertura já contratada", money(p.existingLife), "morte · invalidez " + money(p.existingDisab) + " · doença grave " + money(p.existingIll));
+    $("protResult").innerHTML = '<div class="prot-grid">' + protCard("Em caso de morte", r.death, "Dinheiro para a família manter o rumo sem a renda de quem falece.", "death") + protCard("Em caso de doença grave", r.illness, "Dinheiro para atravessar o tratamento sem a renda do trabalho e sem mexer na aposentadoria.", "illness") + protCard("Em caso de invalidez", r.disability, "Dinheiro para sustentar a casa e o cuidado até a aposentadoria.", "disab") + "</div>";
     $("protNotes").innerHTML = '<div class="note-box"><b>Premissas usadas.</b><ul>' +
       "<li>Despesa mensal do Diagnóstico: " + money(r.inputs.expense) + "; em caso de morte a família mantém " + pct1(p.needPct) + " (" + money(r.death.monthlyNeed + p.survivorIncome + p.pension) + "/mês), com renda de quem fica de " + money(p.survivorIncome) + (p.pension ? " e benefício de " + money(p.pension) : "") + " → reposição de " + money(r.death.monthlyNeed) + "/mês por " + p.supportYears + " anos.</li>" +
       "<li>Em caso de invalidez a família mantém 100% do custo de vida (" + money(r.inputs.expense) + "/mês) até a aposentadoria (" + r.disability.yearsToRetire + " anos), com renda de quem fica" + (p.disabPension ? " e benefício de " + money(p.disabPension) : "") + " → reposição de " + money(r.disability.monthlyGap) + "/mês" + (p.careMonthly ? ", mais " + money(p.careMonthly) + "/mês de cuidados por " + p.careYears + " anos" : "") + ".</li>" +
+      "<li>Em caso de doença grave: " + p.illMonths + " meses de custo de vida, descontada a renda de quem fica" + (p.illExtra > 0 ? ", mais " + money(p.illExtra) + " de despesas não cobertas" : "; nenhuma despesa médica extra informada") + ". Os três eventos são alternativas: não some as lacunas.</li>" +
       "<li>Rendas futuras trazidas a valor presente à taxa real de " + pct1(p.rate) + " a.a. Tudo em R$ de hoje.</li>" +
       "<li>Recursos considerados: reserva e recursos de outros objetivos (exceto bens ilíquidos) = " + money(r.inputs.liquidUsable) + (p.usePct > 0 ? ", mais " + pct1(p.usePct) + " do capital de aposentadoria" : "; o capital de aposentadoria não é tocado") + ".</li></ul>" +
       "<b>Limites.</b><ul><li>Estimativa por necessidade, não é cálculo atuarial nem oferta de cobertura. Pensão por morte, benefícios por incapacidade e coberturas existentes devem ser confirmados nos documentos.</li><li>Não considera inflação médica acima da geral, mudanças na família, nem a necessidade de proteger a renda do cônjuge em caso de invalidez dele.</li><li>Escolher e contratar cobertura é uma etapa à parte, com profissional habilitado (corretor de seguros). Este material não indica produto.</li></ul></div>";
@@ -3532,6 +3826,8 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     const bs = Planning.balanco(state), r = Succession.analyze(state, { bs }), c = state.succ;
     const s1 = cssVar("--series-1"), s2 = cssVar("--series-2"), s3 = cssVar("--series-3"), grey = cssVar("--grey-line");
     $("succCommonRow").style.display = c.regime === "comunhao_parcial" && c.spouse ? "" : "none";
+    $("succBracketBox").style.display = c.itcmdMode === "faixas" ? "" : "none"; $("succRateRow").style.display = r.byBracket ? "none" : "";
+    const rateTxt = r.byBracket ? pct1(r.itcmdRate) + " em média, por faixas" : pct1(c.itcmd);
     $("succPensionHint").textContent = "Em branco: soma os ativos cujo nome indica PGBL, VGBL ou previdência (hoje " + money(r.pensionAuto) + ").";
     const chip = (t, v, cls) => '<span class="sum-chip"><span>' + t + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + v + "</b></span>";
     $("succSticky").innerHTML = chip("Custo estimado", money(r.total)) + chip("Liquidez fora do inventário", money(r.liquidOutside)) + chip(r.gap > 0 ? "Lacuna de caixa" : "Folga", money(r.gap > 0 ? r.gap : r.liquidOutside - r.total), r.gap > 0 ? "neg" : "pos");
@@ -3552,7 +3848,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
 
     $("succCosts").innerHTML = '<div class="two-col"><div class="panel"><h3>Custos estimados do inventário</h3>' +
       stackBar([{ label: "ITCMD", value: r.itcmd, color: s1 }, { label: "Honorários", value: r.fees, color: s2 }, { label: "Custas", value: r.costs, color: s3 }, { label: "Manutenção dos bens", value: r.carry, color: grey }]) +
-      '<div style="margin-top:10px">' + r.parts.map((p) => irRow(esc(p.label) + (p.key === "itcmd" ? " <small>(" + pct1(c.itcmd) + " sobre a base)</small>" : p.key === "fees" ? " <small>(" + pct1(c.fees) + " do monte)</small>" : p.key === "costs" ? " <small>(" + pct1(c.costs) + " do monte)</small>" : " <small>(" + money(c.carry) + " × " + c.months + " meses)</small>"), money(p.value))).join("") + irRow("Total", money(r.total), "total bad") + "</div></div>" +
+      '<div style="margin-top:10px">' + r.parts.map((p) => irRow(esc(p.label) + (p.key === "itcmd" ? " <small>(" + rateTxt + (r.byBracket ? ", " + r.shares + (r.shares === 1 ? " quinhão" : " quinhões") + " de " + money(r.base / r.shares) : " sobre a base") + ")</small>" : p.key === "fees" ? " <small>(" + pct1(c.fees) + " do monte)</small>" : p.key === "costs" ? " <small>(" + pct1(c.costs) + " do monte)</small>" : " <small>(" + money(c.carry) + " × " + c.months + " meses)</small>"), money(p.value))).join("") + irRow("Total", money(r.total), "total bad") + "</div></div>" +
       '<div class="panel"><h3>Caixa para pagar</h3>' +
       irRow("Previdência privada <small>(fora do inventário)</small>", money(r.pension)) + irRow("Cobertura de morte já contratada <small>(aba Proteção)</small>", money(r.life)) + irRow("Liquidez fora do inventário", money(r.liquidOutside)) + irRow("Custo estimado", money(r.total)) +
       (r.gap > 0 ? irRow("Lacuna imediata de caixa", money(r.gap), "total bad") : irRow("Folga de caixa", money(r.liquidOutside - r.total), "total good")) +
@@ -3560,17 +3856,18 @@ if (typeof module !== "undefined") module.exports = Synthesis;
 
     const sens = Succession.sensitivity(state, { bs });
     $("succSens").innerHTML = '<div class="sens-wrap" style="margin-top:0"><p class="lead">A alíquota do ITCMD é fixada pelo estado e pode ser progressiva. Veja quanto o custo e a lacuna mudam dentro da faixa usual; as demais premissas ficam como estão.</p><div class="table-scroll"><table class="sens"><thead><tr><th class="l">ITCMD</th><th>Custo total</th><th>% do monte-mor</th><th>Lacuna de caixa</th></tr></thead><tbody>' +
-      sens.map((x) => '<tr class="' + (Math.abs(x.itcmd - c.itcmd) < 1e-9 ? "hl" : "") + '"><td class="l">' + x.itcmd + "%" + (Math.abs(x.itcmd - c.itcmd) < 1e-9 ? " (premissa atual)" : "") + "</td><td>" + money(x.total) + "</td><td>" + (x.totalPct == null ? "—" : pct1(x.totalPct)) + "</td><td>" + (x.gap > 0 ? '<span class="neg">' + money(x.gap) + "</span>" : "sem lacuna") + "</td></tr>").join("") + "</tbody></table></div></div>";
+      sens.map((x) => '<tr class="' + (!r.byBracket && Math.abs(x.itcmd - c.itcmd) < 1e-9 ? "hl" : "") + '"><td class="l">' + x.itcmd + "%" + (!r.byBracket && Math.abs(x.itcmd - c.itcmd) < 1e-9 ? " (premissa atual)" : "") + "</td><td>" + money(x.total) + "</td><td>" + (x.totalPct == null ? "—" : pct1(x.totalPct)) + "</td><td>" + (x.gap > 0 ? '<span class="neg">' + money(x.gap) + "</span>" : "sem lacuna") + "</td></tr>").join("") + "</tbody></table></div></div>";
 
     $("succNotes").innerHTML = '<div class="note-box"><b>Premissas usadas.</b><ul>' +
       "<li>" + (c.spouse ? "Há cônjuge sobrevivente; regime: " + Succession.REGIME_LABEL[c.regime].toLowerCase() + (c.regime === "comunhao_parcial" ? " (" + pct1(c.commonPct) + " do patrimônio em comum)" : "") + "." : "Sem cônjuge sobrevivente: não há meação.") + "</li>" +
-      "<li>ITCMD de " + pct1(c.itcmd) + " sobre a base (sem a meação); honorários de " + pct1(c.fees) + " e custas de " + pct1(c.costs) + " sobre o monte-mor; inventário de " + c.months + " meses, com " + money(c.carry) + "/mês para manter os bens.</li>" +
+      "<li>ITCMD de " + rateTxt + " sobre a base (sem a meação)" + (r.byBracket ? ", supondo quinhões iguais entre os herdeiros" : "") + "; honorários de " + pct1(c.fees) + " e custas de " + pct1(c.costs) + " sobre o monte-mor; inventário de " + c.months + " meses, com " + money(c.carry) + "/mês para manter os bens.</li>" +
       "<li>Previdência privada e cobertura de morte tratadas como pagas a beneficiários, fora do inventário e sem ITCMD.</li></ul>" +
       "<b>Limites.</b><ul>" +
       "<li>Estimativa de ordem de grandeza, não cálculo de inventário. O tratamento de previdência e de capital segurado pelo ITCMD, o regime de bens e as tabelas de honorários variam por estado, comarca e decisão judicial.</li>" +
       "<li>Não considera imposto de renda sobre ganho de capital em bens transmitidos, dívidas ocultas, partilha de empresas, bens no exterior nem planejamento prévio (doação, testamento, estruturas societárias): são matéria jurídica e tributária específica, com advogado e contador.</li>" +
       "<li>Planejamento sucessório não é recomendação de produto. Este material não indica instrumentos nem valores mobiliários.</li></ul></div>";
   }
+  armed($("succRN"), "Clique de novo: substituir as faixas", () => { const P = Succession.BRACKET_PRESETS.RN; state.succ.brackets = P.rows.map((x) => Object.assign({ id: rowSeq++ }, x)); renderCards("brackets"); renderAll(); scheduleSave(); $("succToast").textContent = P.label + ": " + P.source + ". Conferida só em fontes secundárias, e há notícia de lei estadual nova para 2026: confirme na SEFAZ-RN antes de usar."; });
   const succPreset = (k) => () => { Object.assign(state.succ, { fees: Succession.PRESETS[k].fees, costs: Succession.PRESETS[k].costs, months: Succession.PRESETS[k].months }); fillAll(); renderAll(); scheduleSave(); $("succToast").textContent = "Aplicado: " + Succession.PRESETS[k].label + ". São pontos de partida; confirme com o advogado."; };
 
   /* ================= APOSENTADORIA · cenários simulados (Monte Carlo) ================= */
@@ -3654,17 +3951,57 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     });
   }
 
+  /* ================= COMPRA E CRÉDITO ================= */
+  function renderCred() {
+    const c = state.credit, opp = c.opp != null ? c.opp : state.rates.nominal, r = Credit.analyze(c, opp), by = {}; r.list.forEach((x) => { by[x.key] = x; });
+    $("credOppHint").textContent = "% a.a. nominal, já sem IR e custos. Em branco: retorno nominal das premissas (" + pct1(state.rates.nominal) + ").";
+    const has = c.value > 0, cap = Planning.fluxo(state, Planning.balanco(state)).surplus, best = r.best && by[r.best];
+    let b = "";
+    if (!has) b = '<div class="banner warn">Informe o valor do bem para comparar.</div>';
+    else {
+      if (c.contemp > c.consMonths) b += '<div class="banner warn">A contemplação foi limitada ao fim do grupo (mês ' + c.consMonths + ").</div>";
+      if (by.price.first > Math.max(0, cap)) b += '<div class="banner warn"><b>A parcela não cabe no superávit de hoje.</b> Price começa em ' + money(by.price.first) + " e SAC em " + money(by.sac.first) + "; o superávit do Diagnóstico é " + money(cap) + " por mês.</div>";
+    }
+    $("credBanner").innerHTML = b;
+    $("credKpis").innerHTML = !has ? "" :
+      tileHTML("Menor custo hoje", esc(best.label), money(best.pv) + " em valor presente", "txt") +
+      tileHTML("Parcela Price", money(by.price.first), "fixa por " + by.price.months + " meses") +
+      tileHTML("Parcela SAC", money(by.sac.first), "cai até " + money(by.sac.last)) +
+      tileHTML("Parcela do consórcio", money(by.cons.first), "sobe até " + money(by.cons.max) + "; bem no mês " + by.cons.ready);
+    const row = (l, fn) => "<tr><td>" + l + "</td>" + r.list.map((x) => "<td" + (x.key === r.best ? ' class="best"' : "") + ">" + fn(x) + "</td>").join("") + "</tr>";
+    $("credTable").innerHTML = !has ? "" : '<div class="table-scroll"><table class="cmp"><thead><tr><th>Item</th>' + r.list.map((x) => "<th" + (x.key === r.best ? ' class="best"' : "") + ">" + x.label + (x.key === r.best ? '<span class="badge-best">menor custo</span>' : "") + "</th>").join("") + "</tr></thead><tbody>" +
+      row("Sai do bolso no começo", (x) => money(x.upfront)) + row("Primeira parcela", (x) => (x.months ? money(x.first) : "—")) + row("Última parcela", (x) => (x.months ? money(x.last) : "—")) + row("Parcelas", (x) => (x.months ? x.months + " meses" : "—")) +
+      row("Quando tem o bem", (x) => (x.ready ? "mês " + x.ready : "na hora")) + row("Lance e aluguel", (x) => (x.key === "cons" ? money(x.bidPaid + x.rent) : "—")) + row("Total desembolsado", (x) => money(x.total)) +
+      "<tr class=\"sum\">" + row("Custo em valor de hoje", (x) => money(x.pv)).slice(4) + row("Diferença para pagar à vista", (x) => (x.key === "vista" ? "—" : signed(x.pv - by.vista.pv, money))) + "</tbody></table></div>" +
+      '<div class="ledger-note">O total soma reais de épocas diferentes; por isso a decisão deve olhar o custo em valor de hoje, descontado a ' + pct1(opp) + " a.a. No consórcio, a carta no mês " + by.cons.ready + " vale " + money(by.cons.letter) + " (reajuste de " + pct1(c.adj) + " a.a.).</div>";
+    const box = $("chartCred").closest("section"); box.style.display = has ? "" : "none";
+    if (has) {
+      const cols = { price: cssVar("--series-1"), sac: cssVar("--series-2"), cons: cssVar("--series-3") }, ink = cssVar("--ink-secondary"), n = Math.max(...r.list.map((x) => x.months));
+      mount("cred", "chartCred", { type: "line",
+        data: { labels: Array.from({ length: n }, (_, i) => i + 1), datasets: ["price", "sac", "cons"].map((k) => ({ label: by[k].label, data: Array.from({ length: n }, (_, i) => (i < by[k].flows.length ? Math.round(by[k].flows[i]) : null)), borderColor: cols[k], borderWidth: 2.2, pointRadius: 0, tension: 0 })) },
+        options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 8 } }, interaction: { mode: "index", intersect: false },
+          scales: { x: Object.assign({ title: { display: true, text: "Mês", color: ink, font: { size: 11 } } }, axisStyle(), { ticks: { color: ink, font: { size: 10.5 }, maxTicksLimit: 10 } }), y: Object.assign({}, axisStyle(), { beginAtZero: true, ticks: { color: ink, font: { size: 10.5 }, callback: axisMoney } }) },
+          plugins: { legend: { position: "top", align: "start", labels: { color: ink, boxWidth: 14, boxHeight: 3, font: { size: 11.5 } } }, tooltip: { callbacks: { title: (it) => "Mês " + it[0].label, label: (it) => it.dataset.label + ": " + money(it.raw) } } } } });
+    }
+    $("credCont").innerHTML = !has ? "" : '<div class="table-scroll"><table class="sens"><thead><tr><th class="l">Contemplação</th><th>Aluguel até lá</th><th>Total desembolsado</th><th>Custo em valor de hoje</th></tr></thead><tbody>' + Credit.contemplation(c, opp).map((x) => '<tr><td class="l">Mês ' + x.month + "</td><td>" + money(x.rent) + "</td><td>" + money(x.total) + "</td><td>" + money(x.pv) + "</td></tr>").join("") + "</tbody></table></div>" +
+      '<div class="ledger-note">Esperar adia o lance, mas a parcela continua subindo e o aluguel se acumula. Como o mês depende de sorteio ou lance, olhe a faixa inteira, não só a hipótese escolhida.</div>';
+    $("credNotes").innerHTML = '<div class="note-box"><b>Premissas usadas.</b><ul><li>Financiamento de ' + money(r.P) + " a " + pct1(c.cet) + " a.a. de CET, convertido para " + pct2(r.i * 100) + " ao mês. A parcela já inclui os seguros embutidos no CET.</li>" +
+      "<li>Consórcio de " + c.consMonths + " meses: carta mais " + pct1(c.adm) + " de administração e " + pct1(c.reserve) + " de fundo de reserva, com parcelas iguais em percentual da carta.</li>" +
+      "<li>O dinheiro que não sai do bolso fica investido a " + pct1(opp) + " a.a. líquidos. Se ele for gasto, pagar à vista passa a ser melhor.</li></ul>" +
+      "<b>Limites.</b><ul><li>Não considera TR ou IPCA no saldo do financiamento, uso do FGTS, ITBI e cartório, seguro do consórcio, devolução do fundo de reserva, inadimplência do grupo nem a valorização do bem.</li><li>Pagar à vista não pode consumir a reserva de emergência.</li><li>Não indica banco, administradora, grupo nem produto.</li></ul></div>";
+  }
+
   /* ================= etapas da reunião ================= */
   const STAGES = [
     { id: "open", name: "Abertura", panes: ["open"], ask: "Quem é o cliente, o que ele espera da reunião e o que já trouxe?" },
     { id: "diag", name: "Diagnóstico", panes: ["diag"], ask: "Qual é a situação de hoje: patrimônio, fluxo, reserva, dívidas e qualidade dos dados?" },
     { id: "obj", name: "Objetivos", panes: ["obj"], ask: "O que o cliente quer realizar, até quando e em que ordem de importância?" },
-    { id: "ana", name: "Análises", panes: ["cx", "prot", "apos", "trade", "succ"], ask: "Os recursos dão conta dos objetivos? Como proteger a família e o patrimônio?" },
+    { id: "ana", name: "Análises", panes: ["cx", "prot", "apos", "trade", "cred", "succ"], ask: "Os recursos dão conta dos objetivos? Como proteger a família e o patrimônio?" },
     { id: "tax", name: "Tributação", panes: ["irm", "ira", "pgbl"], optional: true, ask: "Há eficiência tributária a avaliar com o contador? (etapa opcional)" },
     { id: "syn", name: "Síntese e plano", panes: ["syn", "plan"], ask: "O que priorizar? Quem faz o quê, e até quando?" },
     { id: "ips", name: "Compromisso", panes: ["ips"], ask: "O cliente assume estes compromissos? Registre o aceite e gere o documento." }
   ];
-  const PANE_LABEL = { open: "Abertura", diag: "Diagnóstico", obj: "Objetivos", cx: "Caixa e dívidas", prot: "Proteção", apos: "Aposentadoria", trade: "Meta com o aporte", succ: "Sucessão", irm: "IRPF mensal", ira: "IRPF anual e PGBL", pgbl: "PGBL no longo prazo", syn: "Diagnóstico final", plan: "Plano de ação", ips: "Compromisso (IPS)", ver: "Versões" };
+  const PANE_LABEL = { open: "Abertura", diag: "Diagnóstico", obj: "Objetivos", cx: "Caixa e dívidas", prot: "Proteção", apos: "Aposentadoria", trade: "Meta com o aporte", cred: "Compra e crédito", succ: "Sucessão", irm: "IRPF mensal", ira: "IRPF anual e PGBL", pgbl: "PGBL no longo prazo", syn: "Diagnóstico final", plan: "Plano de ação", ips: "Compromisso (IPS)", ver: "Versões" };
   const FLOW = STAGES.flatMap((x) => x.panes), TABS = ["home"].concat(FLOW, ["ver"]);
   const stageOf = (t) => { const x = STAGES.find((y) => y.panes.includes(t)); return x ? x.id : null; };
   const stageLast = {};
@@ -3730,6 +4067,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
       card("Próximo passo", nextG ? esc(nextG.name) : "Plano completo", nDone + " <span>de " + STAGES.length + " etapas concluídas</span>", esc(nextG ? nextG.ask : "Revise o compromisso e salve uma versão do plano."), nextG ? (stageLast[nextG.id] || nextG.panes[0]) : "ips");
     // atalhos
     const LINKS = [["open", "Abertura", "Cliente, documentos, percepção de risco e escopo"], ["diag", "Diagnóstico", "Balanço patrimonial, fluxo de caixa e indicadores"], ["apos", "Aposentadoria", "Estimativa, premissas e cenários"], ["syn", "Diagnóstico final", "O retrato de tudo o que foi visto"], ["plan", "Plano de ação", "Quem faz o quê, e até quando"], ["ips", "Compromisso (IPS)", "Documento para o cliente assinar"], ["ver", "Versões", "Fotografias do plano e comparação"]];
+    renderClients();
     $("homeLinks").innerHTML = LINKS.map((l) => '<button class="hl" type="button" data-go="' + l[0] + '"><b>' + l[1] + "</b><span>" + l[2] + '</span><i aria-hidden="true">→</i></button>').join("");
   }
   $("homeGo").addEventListener("click", () => setTab(homeTarget()));
@@ -3857,11 +4195,11 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   // o app sempre abre no Início; a última tela vista vira o destino de "Continuar a jornada"
   let active = "home", resumeTab = null;
   try { const t = localStorage.getItem(TABKEY); if (TABS.includes(t) && t !== "home") resumeTab = t; } catch (e) { /* ignore */ }
-  const RENDER = { home: renderHome, open: renderOpen, diag: renderDiag, obj: renderObj, cx: renderCx, prot: renderProt, succ: renderSucc, apos: renderApos, trade: renderTrade, irm: renderIrm, ira: renderIra, pgbl: renderPgbl, syn: renderSyn, plan: renderPlan, ips: renderIps, ver: renderVer };
+  const RENDER = { home: renderHome, open: renderOpen, diag: renderDiag, obj: renderObj, cx: renderCx, prot: renderProt, succ: renderSucc, apos: renderApos, trade: renderTrade, cred: renderCred, irm: renderIrm, ira: renderIra, pgbl: renderPgbl, syn: renderSyn, plan: renderPlan, ips: renderIps, ver: renderVer };
   function renderAll() {
     settleDecisions();
     document.querySelectorAll("[data-client-line]").forEach((el) => { el.textContent = state.client.name ? "Cliente: " + state.client.name : "Cenário sem nome de cliente"; });
-    $("whoLine").textContent = state.client.name || "";
+    $("whoLine").textContent = state.client.name || "Sem nome";
     const today = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
     document.querySelectorAll("[data-today]").forEach((el) => { el.textContent = today; });
     RENDER[active]();
@@ -3925,7 +4263,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   }
   applyThemeMode();
   // linha de contexto no cabeçalho de cada tela: em que etapa da reunião ela está
-  const KICKER = { open: "Etapa 1 de 7 · Abertura", diag: "Etapa 2 de 7 · Diagnóstico", obj: "Etapa 3 de 7 · Objetivos", cx: "Etapa 4 de 7 · Análises", prot: "Etapa 4 de 7 · Análises", apos: "Etapa 4 de 7 · Análises", trade: "Etapa 4 de 7 · Análises", succ: "Etapa 4 de 7 · Análises", irm: "Etapa 5 de 7 · Tributação", ira: "Etapa 5 de 7 · Tributação", pgbl: "Etapa 5 de 7 · Tributação", syn: "Etapa 6 de 7 · Síntese e plano", plan: "Etapa 6 de 7 · Síntese e plano", ips: "Etapa 7 de 7 · Compromisso", ver: "Histórico do plano" };
+  const KICKER = { open: "Etapa 1 de 7 · Abertura", diag: "Etapa 2 de 7 · Diagnóstico", obj: "Etapa 3 de 7 · Objetivos", cx: "Etapa 4 de 7 · Análises", prot: "Etapa 4 de 7 · Análises", apos: "Etapa 4 de 7 · Análises", trade: "Etapa 4 de 7 · Análises", cred: "Etapa 4 de 7 · Análises", succ: "Etapa 4 de 7 · Análises", irm: "Etapa 5 de 7 · Tributação", ira: "Etapa 5 de 7 · Tributação", pgbl: "Etapa 5 de 7 · Tributação", syn: "Etapa 6 de 7 · Síntese e plano", plan: "Etapa 6 de 7 · Síntese e plano", ips: "Etapa 7 de 7 · Compromisso", ver: "Histórico do plano" };
   Object.keys(KICKER).forEach((k) => { const pn = $("pane-" + k), mh = pn && pn.querySelector(".masthead > div"); if (mh && !mh.querySelector(".mh-kicker")) mh.insertAdjacentHTML("afterbegin", '<div class="mh-kicker no-pdf">' + KICKER[k] + "</div>"); });
   /* visual "Jornada de vida": no pé de cada cabeçalho, as 7 etapas da reunião como marcos de uma estrada em arco.
      Só apresentação: clicar num marco equivale a clicar na etapa do menu. */
@@ -3954,7 +4292,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerenderTheme);
 
   /* ================= backup, privacidade e arquivos ================= */
-  const PDF_SHEETS = { btnPdfDiag: ["sheetDiag", "asset-planning-diagnostico.pdf"], btnPdfPlan: ["sheetPlan", "asset-planning-plano-de-acao.pdf"], btnPdfApos: ["sheetApos", "asset-planning-aposentadoria.pdf"], btnPdfIrm: ["sheetIrm", "asset-planning-irpf-mensal.pdf"], btnPdfIra: ["sheetIra", "asset-planning-irpf-anual-pgbl.pdf"], btnPdfPgbl: ["sheetPgbl", "asset-planning-pgbl-longo-prazo.pdf"], btnPdfObj: ["sheetObj", "asset-planning-objetivos.pdf"], btnPdfCx: ["sheetCx", "asset-planning-caixa-e-dividas.pdf"], btnPdfProt: ["sheetProt", "asset-planning-protecao.pdf"], btnPdfSucc: ["sheetSucc", "asset-planning-sucessao.pdf"], btnPdfVer: ["sheetVer", "asset-planning-versoes.pdf"], btnPdfSyn: ["sheetSyn", "asset-planning-diagnostico-final.pdf"], btnPdfIps: ["sheetIps", "asset-planning-ips-compromisso.pdf"], btnPdfTrade: ["sheetTrade", "asset-planning-meta-com-o-aporte.pdf"] };
+  const PDF_SHEETS = { btnPdfCred: ["sheetCred", "asset-planning-compra-e-credito.pdf"], btnPdfDiag: ["sheetDiag", "asset-planning-diagnostico.pdf"], btnPdfPlan: ["sheetPlan", "asset-planning-plano-de-acao.pdf"], btnPdfApos: ["sheetApos", "asset-planning-aposentadoria.pdf"], btnPdfIrm: ["sheetIrm", "asset-planning-irpf-mensal.pdf"], btnPdfIra: ["sheetIra", "asset-planning-irpf-anual-pgbl.pdf"], btnPdfPgbl: ["sheetPgbl", "asset-planning-pgbl-longo-prazo.pdf"], btnPdfObj: ["sheetObj", "asset-planning-objetivos.pdf"], btnPdfCx: ["sheetCx", "asset-planning-caixa-e-dividas.pdf"], btnPdfProt: ["sheetProt", "asset-planning-protecao.pdf"], btnPdfSucc: ["sheetSucc", "asset-planning-sucessao.pdf"], btnPdfVer: ["sheetVer", "asset-planning-versoes.pdf"], btnPdfSyn: ["sheetSyn", "asset-planning-diagnostico-final.pdf"], btnPdfIps: ["sheetIps", "asset-planning-ips-compromisso.pdf"], btnPdfTrade: ["sheetTrade", "asset-planning-meta-com-o-aporte.pdf"] };
   let downloadsNS = null;
   function updateDownloadUI() {
     const has = !!downloadsNS, pdfOk = has && typeof window.html2pdf === "function";
@@ -4018,10 +4356,132 @@ if (typeof module !== "undefined") module.exports = Synthesis;
 
   function dlError(e) { say(e && e.code === "declined" ? "Salvamento cancelado." : "Não foi possível salvar o arquivo neste ambiente."); }
 
+  const toastData = (m) => { say(m); $("dataToast").textContent = m; };
+  // Um arquivo com todos os clientes; cifrado quando a senha está ligada
   async function exportBackup() {
     if (!downloadsNS) return;
-    try { await downloadsNS.save({ filename: "asset-planning-backup.json", data: JSON.stringify(state, null, 2) }); markBackup(); say("Backup salvo."); } catch (e) { dlError(e); }
+    if (saveTimer) saveNow();
+    try {
+      const all = book.exportAll(new Date().toISOString()), txt = JSON.stringify(all, null, store.protectedOn() ? 0 : 2);
+      const cur = all.clients.find((x) => x.id === clientId); if (!cur) { toastData("O cliente aberto não está salvo neste aparelho: o backup não foi gerado."); return; }
+      await downloadsNS.save({ filename: "asset-planning-backup.json", data: store.protectedOn() ? await store.sealFile(txt) : txt });
+      markBackup(); toastData("Backup salvo com " + all.clients.length + (all.clients.length === 1 ? " cliente" : " clientes") + (store.protectedOn() ? ", protegido pela sua senha." : ", sem senha: guarde em local seguro."));
+    } catch (e) { dlError(e); }
   }
+
+  /* ---------- clientes ---------- */
+  function openState(s, id) { clientId = id; resumeTab = null; Object.keys(stageLast).forEach((k) => delete stageLast[k]); try { localStorage.removeItem(TABKEY); } catch (e) { /* ignore */ } state = s; }
+  function redrawAll(tab) {
+    recomputeRowSeq(); verSel = { a: null, b: "cur" }; trade.goalId = null; trade.monthly = null; trade.sig = ""; trade.formSig = ""; goalDel.goalId = null; settledMsg = "";
+    fillAll(); Object.keys(ROW_UI).forEach(renderRows); Object.keys(CARD_UI).forEach(renderCards); setTab(tab); saveNow();
+  }
+  const cToast = (m) => { $("clientToast").textContent = m; };
+  const clientLabel = (n) => n || "Cliente sem nome";
+  function switchClient(id, tab) {
+    if (id === clientId) { setTab(tab || "open"); return; }
+    if (!saveNow()) { cToast("Troca cancelada: o cliente aberto não pôde ser salvo."); return; }
+    let s = null; try { s = book.open(id); } catch (e) { saveFailed(e); return; }
+    if (!s) { cToast("Não foi possível ler os dados deste cliente. Nada foi alterado."); return; }
+    openState(Engine.normalizeState(s), id); redrawAll(tab || "home"); cToast("Cliente aberto: " + clientLabel(state.client.name) + ".");
+  }
+  function addClient(s) {
+    if (!saveNow()) return null;
+    const id = Clients.newId(); try { book.add(id, s, infoOf(s)); } catch (e) { try { book.drop(id); } catch (x) { /* ignore */ } saveFailed(e); return null; }
+    return id;
+  }
+  function renderClients() {
+    if (saveTimer) saveNow();   // a lista mostra o nome e os valores já gravados
+    const q = $("clientSearch").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), norm = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const all = book.reg().list, list = all.filter((x) => !q || norm(x.name).includes(q)).sort((x, y) => (y.id === clientId) - (x.id === clientId) || (y.at || "").localeCompare(x.at || ""));
+    $("clientSearch").style.display = all.length > 5 || q ? "" : "none";
+    $("clientList").innerHTML = list.map((x) => {
+      const cur = x.id === clientId, d = x.at ? new Date(x.at) : null;
+      return '<div class="cl-row' + (cur ? " on" : "") + '" data-id="' + x.id + '"><div class="cl-n"><b>' + esc(clientLabel(x.name)) + "</b>" + (cur ? ' <span class="badge good">aberto</span>' : "") + "<small>" + money(x.net) + " de patrimônio líquido · " + x.done + " de " + STAGES.length + " etapas" + (d && !isNaN(d) ? " · alterado em " + d.toLocaleDateString("pt-BR") : "") + '</small></div><div class="cl-a no-pdf">' + (cur ? "" : '<button class="btn-small primary" type="button" data-cl="open">Abrir</button>') + (all.length > 1 ? '<button class="btn-danger" type="button" data-cl="del">Excluir</button>' : "") + "</div></div>";
+    }).join("") || '<div class="erow-empty">Nenhum cliente encontrado.</div>';
+    $("clientList").querySelectorAll('[data-cl="open"]').forEach((b) => b.addEventListener("click", () => switchClient(b.closest(".cl-row").dataset.id)));
+    $("clientList").querySelectorAll('[data-cl="del"]').forEach((b) => armed(b, "Clique de novo: excluir de vez", () => {
+      const id = b.closest(".cl-row").dataset.id, rest = book.reg().list.filter((x) => x.id !== id), nm = clientLabel((book.reg().list.find((x) => x.id === id) || {}).name);
+      if (!rest.length) return;
+      if (id === clientId) { let nx = null; for (const x of rest) { nx = null; try { nx = book.open(x.id); } catch (e) { saveFailed(e); return; } if (nx) { openState(Engine.normalizeState(nx), x.id); break; } } if (!nx) { cToast("Nenhum outro cliente pôde ser aberto; nada foi excluído."); return; } book.drop(id); redrawAll("home"); }
+      else { book.drop(id); renderClients(); }
+      cToast(nm + " excluído deste aparelho. Backups antigos ainda podem conter os dados.");
+    }));
+  }
+  $("clientSearch").addEventListener("input", renderClients);
+  $("btnNewClient").addEventListener("click", () => { $("newClientForm").hidden = false; $("newClientName").focus(); });
+  $("newClientCancel").addEventListener("click", () => { $("newClientForm").hidden = true; });
+  $("newClientForm").addEventListener("submit", (e) => {
+    e.preventDefault(); const nm = $("newClientName").value.trim(); if (!nm) { cToast("Escreva um nome ou identificador."); return; }
+    const s = Engine.blankState(); s.client.name = nm; Object.assign(s.pro, state.pro);
+    const id = addClient(s); if (!id) return; $("newClientName").value = ""; $("newClientForm").hidden = true; switchClient(id, "open");
+  });
+  $("btnDupClient").addEventListener("click", () => {
+    const s = Engine.normalizeState(JSON.parse(JSON.stringify(state))); s.client.name = (clientLabel(state.client.name) + " (cópia)").slice(0, 80);
+    if (addClient(s)) { renderClients(); cToast("Cópia criada. O cliente original continua aberto."); }
+  });
+  $("whoLine").addEventListener("click", () => { setTab("home"); $("clientsBlock").scrollIntoView({ block: "start" }); });
+
+  /* ---------- abrir arquivo de backup: entra como cliente a mais, nunca por cima de quem já está aqui ---------- */
+  let pendingFile = null;
+  function importClients(o) {
+    const list = Clients.parseBackup(o); if (!list || !list.length) { toastData("Este arquivo não é um backup desta ferramenta. Nada foi alterado."); return; }
+    if (!saveNow()) return;
+    let added = 0, same = 0, copies = 0, failed = 0;
+    for (const x of list) {
+      try {
+        const s = Engine.normalizeState(x.state), here = x.id ? book.read(x.id) : null, txt = JSON.stringify(s);
+        if (book.reg().list.some((y) => JSON.stringify(Engine.normalizeState(book.read(y.id))) === txt)) { same++; continue; }
+        if (here) { s.client.name = (clientLabel(s.client.name) + " (do backup)").slice(0, 80); copies++; } else added++;
+        const id = x.id && !here && !book.reg().list.some((y) => y.id === x.id) ? x.id : Clients.newId();
+        try { book.add(id, s, infoOf(s)); } catch (e) { try { book.drop(id); } catch (z) { /* ignore */ } throw e; }
+      } catch (e) { failed++; saveFailed(e); break; }
+    }
+    renderClients();
+    toastData((failed ? "Importação interrompida por falta de espaço. " : "") + [added ? added + (added === 1 ? " cliente adicionado" : " clientes adicionados") : "", copies ? copies + (copies === 1 ? " com versão diferente da daqui, trazido" : " com versões diferentes das daqui, trazidos") + " como cópia “(do backup)”" : "", same ? same + (same === 1 ? " já estava igual" : " já estavam iguais") : ""].filter(Boolean).join("; ") + ". O cliente aberto não mudou.");
+  }
+  $("btnRestoreFile").addEventListener("click", () => $("restoreFile").click());
+  $("restoreFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    pendingFile = null; $("filePassForm").hidden = true;
+    let o = null; try { o = JSON.parse(await f.text()); } catch (x) { toastData("Não foi possível ler o arquivo: ele está incompleto ou não é um backup desta ferramenta."); return; }
+    if (Clients.isEncrypted(o)) { pendingFile = o; $("filePassForm").hidden = false; $("filePass").focus(); toastData("Este backup está protegido. Digite a senha usada quando ele foi salvo."); return; }
+    importClients(o);
+  });
+  $("filePassForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); if (!pendingFile) return; toastData("Abrindo…");
+    let o = null; try { o = await Clients.openFile(window.crypto, pendingFile, $("filePass").value); } catch (x) { toastData("Senha incorreta ou arquivo danificado. Nada foi alterado."); return; }
+    pendingFile = null; $("filePass").value = ""; $("filePassForm").hidden = true; importClients(o);
+  });
+
+  /* ---------- senha ---------- */
+  function renderVault() {
+    const on = store.protectedOn(), box = $("vaultBox");
+    if (!store.cryptoOk) { box.innerHTML = '<div class="safety-note">A senha não está disponível nesta forma de abrir o app. Use o endereço com https.</div>'; return; }
+    box.innerHTML = "<h4>Senha " + (on ? '<span class="badge good">ligada</span>' : '<span class="badge neutral">desligada</span>') + "</h4><p>" + (on ? "Os dados deste aparelho e os backups novos estão cifrados. O app pede a senha ao abrir." : "Com senha, os dados deste aparelho e os backups ficam cifrados. <b>Se você esquecer a senha, ninguém consegue recuperar os dados.</b>") + "</p>" +
+      '<form id="vaultForm" class="cl-new">' + (on ? '<input type="password" id="vaultOld" autocomplete="current-password" placeholder="Senha atual" aria-label="Senha atual">' : "") +
+      '<input type="password" id="vaultA" autocomplete="new-password" placeholder="' + (on ? "Nova senha" : "Senha (mínimo " + Clients.MIN_PASS + " caracteres)") + '" aria-label="Nova senha"><input type="password" id="vaultB" autocomplete="new-password" placeholder="Repita a senha" aria-label="Repita a senha">' +
+      '<button class="btn-small primary" type="submit">' + (on ? "Trocar a senha" : "Ligar a senha") + "</button>" + (on ? '<button class="btn-small" type="button" id="vaultLock">Bloquear agora</button><button class="btn-danger" type="button" id="vaultOff">Desligar a senha</button>' : "") + "</form>";
+    let busy = false;
+    const run = async (f) => { if (busy) return; busy = true; box.querySelectorAll("button").forEach((b) => { b.disabled = true; }); try { await f(); } catch (e) { toastData(e && /quota/i.test(e.name + e.message) ? "Sem espaço para cifrar os dados. Nada foi alterado." : "Não foi possível concluir. Os dados continuam como estavam."); } busy = false; box.querySelectorAll("button").forEach((b) => { b.disabled = false; }); };
+    $("vaultForm").addEventListener("submit", (e) => { e.preventDefault(); run(async () => {
+      const p = $("vaultA").value; if (p.length < Clients.MIN_PASS) { toastData("Use pelo menos " + Clients.MIN_PASS + " caracteres."); return; }
+      if (p !== $("vaultB").value) { toastData("As duas senhas não são iguais."); return; }
+      if (on && !(await store.verify($("vaultOld").value))) { toastData("A senha atual não confere."); return; }
+      if (!saveNow()) return; toastData("Cifrando…"); await store.enable(p); renderVault(); toastData(on ? "Senha trocada. Backups antigos continuam com a senha antiga." : "Senha ligada. Salve um backup novo: os antigos continuam sem senha.");
+    }); });
+    if (on) {
+      $("vaultLock").addEventListener("click", () => run(async () => { if (!saveNow()) return; await store.flush(); location.reload(); }));
+      $("vaultOff").addEventListener("click", () => run(async () => { if (!$("vaultOld").value) { toastData("Digite a senha atual para desligar."); return; } if (!saveNow()) return; if (!(await store.disable($("vaultOld").value))) { toastData("A senha atual não confere."); return; } renderVault(); toastData("Senha desligada: os dados deste aparelho voltaram a ficar sem cifra."); }));
+    }
+  }
+  // outra aba do mesmo navegador
+  window.addEventListener("storage", async (e) => {
+    if (e.storageArea !== localStorage) return;
+    if (e.key === null || e.key === Clients.VAULT) { clearTimeout(saveTimer); location.reload(); return; }
+    await store.external(e.key); if (active === "home" && !store.locked()) renderClients();
+  });
+  window.addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
+
   $("btnExportFile").addEventListener("click", exportBackup);
   $("btnBackupOpen").addEventListener("click", exportBackup);
   $("btnBackupHome").addEventListener("click", exportBackup);
@@ -4081,6 +4541,7 @@ if (typeof module !== "undefined") module.exports = Synthesis;
     });
   }
   function applyState(s, toOpen) {
+    settledMsg = "";
     state = s; recomputeRowSeq(); verSel = { a: null, b: "cur" }; trade.goalId = null; trade.monthly = null; trade.sig = ""; trade.formSig = ""; goalDel.goalId = null;
     fillAll(); Object.keys(ROW_UI).forEach(renderRows); Object.keys(CARD_UI).forEach(renderCards);
     if (toOpen) setTab("open"); else { markSeen(active); renderAll(); }
@@ -4088,13 +4549,13 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   }
   $("btnImport").addEventListener("click", () => {
     const txt = $("backupImport").value.trim(); if (!txt) return;
-    try { const parsed = JSON.parse(txt); if (!parsed || typeof parsed !== "object") throw new Error("formato"); applyState(Engine.normalizeState(parsed), true); $("backupImport").value = ""; say("Backup restaurado e validado."); }
+    try { const parsed = JSON.parse(txt); if (!parsed || typeof parsed !== "object") throw new Error("formato"); if (Clients.isEncrypted(parsed) || parsed.kind) { if (parsed.kind === "asset-planning-clients") { $("backupImport").value = ""; importClients(parsed); } else say("Backup com senha: use “Abrir arquivo de backup” no Início."); return; } applyState(Engine.normalizeState(parsed), true); $("backupImport").value = ""; say("Backup restaurado e validado."); }
     catch (e) { say("Não foi possível ler este backup: o texto está incompleto ou não é um JSON válido."); }
   });
   armed($("btnReset"), "Clique de novo: substituir pelo exemplo", () => applyState(Engine.normalizeState(null), true));
-  armed($("btnWipe"), "Clique de novo: apagar tudo", () => {
-    try { localStorage.removeItem(KEY); localStorage.removeItem(LEGACY); localStorage.removeItem(TABKEY); } catch (e) { /* ignore */ }
-    applyState(Engine.normalizeState(null), true); try { localStorage.removeItem(KEY); localStorage.removeItem(TABKEY); } catch (e) { /* ignore */ }
+  armed($("btnWipe"), "Clique de novo: apagar todos os clientes", () => {
+    clearTimeout(saveTimer); saveTimer = null; store.wipe(); clientId = Clients.newId(); try { localStorage.removeItem(TABKEY); localStorage.removeItem(LASTBK); } catch (e) { /* ignore */ }
+    applyState(Engine.normalizeState(null), true); clearTimeout(saveTimer); saveTimer = null; store.wipe(); try { localStorage.removeItem(TABKEY); } catch (e) { /* ignore */ } renderVault();
     say("Dados apagados deste navegador. O exemplo padrão está carregado na tela (não salvo).");
   });
 
@@ -4125,7 +4586,22 @@ if (typeof module !== "undefined") module.exports = Synthesis;
   armed($("refreshCommit"), "Clique de novo: atualizar valores", () => suggestCommitments(true));
   FLOW.forEach((t) => { const sh = document.querySelector("#pane-" + t + " .sheet"); if (sh) { const nav = document.createElement("div"); nav.className = "stepnav no-pdf"; sh.appendChild(nav); } });
   fillAll(); wireFields(); Object.keys(ROW_UI).forEach(renderRows); Object.keys(CARD_UI).forEach(renderCards);
-  setTab(active); saveNow();
+  if (!store.locked()) saveNow();
+  setTab(active); renderVault();
+  if (!store.locked()) saveNow();
+  else {
+    const lk = $("lockScreen"); lk.hidden = false; document.body.classList.add("locked"); $("lockPass").focus();
+    $("lockForm").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("lockGo").disabled = true; $("lockMsg").textContent = "Abrindo…";
+      let u = { ok: false }; try { u = await store.unlock($("lockPass").value); } catch (x) { /* senha não confere */ }
+      $("lockGo").disabled = false; $("lockPass").value = "";
+      if (!u.ok) { $("lockMsg").textContent = "Senha incorreta."; $("lockPass").focus(); return; }
+      if (u.bad.includes(KEY) || u.bad.includes(Clients.REG)) { store.relock(); $("lockMsg").textContent = "Os dados deste aparelho estão danificados e não puderam ser abertos. Nada foi alterado; restaure um backup."; return; }
+      $("lockMsg").textContent = ""; lk.hidden = true; document.body.classList.remove("locked");
+      state = loadState(); redrawAll("home"); renderVault(); if (u.bad.length) cToast(u.bad.length + " cliente(s) não puderam ser lidos.");
+    });
+    armed($("lockWipe"), "Clique de novo: apagar tudo", () => { store.wipe(); try { localStorage.removeItem(TABKEY); localStorage.removeItem(LASTBK); } catch (e) { /* ignore */ } location.reload(); });
+  }
 })();
 /* APP:END */
 

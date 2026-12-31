@@ -1504,3 +1504,41 @@
     .home-jr .jr-ms:first-of-type b{ transform:translateX(30%); }
     .home-cards + section.block .eyebrow{ margin-top:40px; }
   }
+
+  /* ---------- cabeçalho compacto nas telas de trabalho: a barra do topo já mostra as etapas; os números sobem ---------- */
+  @media (min-width:921px){
+    body:not(.pdf-mode) .masthead:not(.home-hero){ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; column-gap:28px; text-align:left; padding-top:26px; padding-bottom:58px; }
+    body:not(.pdf-mode) #pane-open .masthead{ display:flex; text-align:center; padding-top:48px; padding-bottom:0; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead > div:first-child{ align-items:flex-start; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead h2{ font-size:clamp(30px, 3vw, 42px); }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .mh-kicker{ margin-bottom:8px; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead .client{ margin-top:6px; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead .prepared{ margin-top:0; text-align:right; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead .prepared .actions{ justify-content:flex-end !important; margin-top:8px !important; }
+    body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead .btn{ padding:10px 20px; }
+  }
+  .pane:not(#pane-open):not(#pane-home) .jr{ display:none; }
+  @media (max-width:920px){ body:not(.pdf-mode) .pane:not(#pane-open):not(#pane-home) .masthead{ padding-top:26px; padding-bottom:40px; } }
+
+  /* ---------- clientes, senha e bloqueio ---------- */
+  button.who{ background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:7px 14px; cursor:pointer; color:#e9edf6; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-block; font:600 12.5px "Public Sans",sans-serif; }
+  @media (max-width:1500px){ button.who{ max-width:120px; padding:7px 11px; } }
+  @media (max-width:760px){ button.who{ display:none; } }
+  #clientsBlock{ scroll-margin-top:calc(var(--topbar, 70px) + 16px); }
+  @media (min-width:1000px){ body:not(.pdf-mode) #protResult .prot-grid{ grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  button.who:hover{ border-color:var(--gold-f); }
+  .cl-bar, .cl-new{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 14px; }
+  .cl-bar[hidden], .cl-new[hidden]{ display:none; }
+  .cl-bar input, .cl-new input{ flex:1 1 220px; max-width:340px; }
+  .cl-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 18px; margin-bottom:8px; background:var(--surface); border:1px solid var(--hairline); border-radius:14px; }
+  .cl-row.on{ border-color:var(--brand); }
+  .cl-n{ min-width:0; } .cl-n b{ font:400 18px "Fraunces",Georgia,serif; overflow-wrap:anywhere; }
+  .cl-n small{ display:block; margin-top:3px; font-size:12.5px; color:var(--ink-muted); }
+  .cl-a{ display:flex; gap:8px; flex-shrink:0; }
+  .vault{ margin-top:18px; padding-top:16px; border-top:1px solid var(--hairline); } .vault h4{ font:400 19px "Fraunces",Georgia,serif; margin:0 0 4px; } .vault p{ font-size:13px; color:var(--ink-secondary); margin:0 0 12px; max-width:70ch; }
+  .lock{ position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:linear-gradient(180deg, #0a1628 0%, #1a2f5a 55%, #5a4a6e 100%); }
+  .lock[hidden]{ display:none; } body.locked > *:not(.lock){ visibility:hidden; }
+  .lock-card{ width:min(420px,100%); display:grid; gap:14px; padding:32px; border-radius:20px; background:var(--surface); color:var(--ink); box-shadow:0 30px 80px -20px rgba(0,0,0,.6); }
+  .lock-card h2{ font:300 34px/1.1 "Fraunces",Georgia,serif; margin:0; } .lock-card p{ margin:0; font-size:14px; color:var(--ink-secondary); } .lock-card details{ font-size:13px; } .lock-card details p{ margin:10px 0; font-size:13px; } .lock-card summary{ cursor:pointer; }
+  .stat-tile .value.txt{ font-size:clamp(20px, 2vw, 26px); }
+  @media (max-width:640px){ .cl-row{ flex-direction:column; align-items:stretch; } .cl-a button{ flex:1; } }

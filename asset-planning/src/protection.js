@@ -68,8 +68,19 @@ const Protection = (function () {
     disability.coverage = disability.need > 0 ? Math.min(2, disability.resources / disability.need) : null;
     disability.status = status(disability.coverage);
 
+    // --- doença grave: tempo de tratamento sem renda do trabalho, mais gastos não cobertos pelo plano de saúde
+    const illness = { parts: [
+      { key: "renda", label: "Custo de vida durante o tratamento", value: monthlyGap * pos(p.illMonths) },
+      { key: "extra", label: "Tratamento e despesas não cobertas", value: pos(p.illExtra) }
+    ] };
+    illness.need = illness.parts.reduce((t, x) => t + x.value, 0);
+    illness.resources = resourcesBase + pos(p.existingIll);
+    illness.gap = Math.max(0, illness.need - illness.resources);
+    illness.coverage = illness.need > 0 ? Math.min(2, illness.resources / illness.need) : null;
+    illness.status = status(illness.coverage);
+
     const hasDependents = num(p.deps) > 0 || num(p.survivorIncome) > 0;
-    return { death: death, disability: disability, hasDependents: hasDependents, inputs: { debtTotal: debtTotal, expense: expense, essential: essential, estate: estate, educ: educ, liquidUsable: liquidUsable, retirementShare: retirementShare } };
+    return { death: death, disability: disability, illness: illness, hasDependents: hasDependents, inputs: { debtTotal: debtTotal, expense: expense, essential: essential, estate: estate, educ: educ, liquidUsable: liquidUsable, retirementShare: retirementShare } };
   }
 
   return { analyze, annuityPV, status };

@@ -54,8 +54,10 @@ No plano gratuito do GitHub, o Pages exige repositório **público** (este já �
 - O subdomínio é uma origem separada do site principal. O navegador guarda os dados do app por origem, então o site
   `elizeumanicoba.com.br` e seus scripts não conseguem ler os planos salvos pela ferramenta.
 - Cada aparelho e cada navegador têm os próprios dados. Para levar um plano do notebook ao celular:
-  **Abertura → Seus dados e backup → Salvar backup agora (.json)**; no outro aparelho, em
-  **Aposentadoria → Backup e privacidade**, cole o texto do arquivo em **Colar para restaurar**.
+  **Início → Seus dados → Salvar backup agora** (leva todos os clientes); no outro aparelho, **Início → Seus dados →
+  Abrir arquivo de backup**. Os clientes entram na lista sem substituir os que já estão lá.
+- **Senha (opcional):** em **Início → Seus dados → Senha**. Cifra os dados do aparelho e os backups novos. Se a senha for
+  esquecida, ninguém recupera os dados; backups antigos continuam com a proteção que tinham quando foram salvos.
   A Abertura lembra quando passam 14 dias sem backup.
 - **Nunca coloque no repositório** backups `.json` nem PDFs de clientes: o repositório é público. O `.gitignore`
   já ignora `asset-planning-backup*.json` e `*.pdf`.

@@ -105,6 +105,16 @@ const Irpf = (function () {
     };
   }
 
+  /* ---------- imposto mínimo da alta renda (IRPFM, Lei 15.270/2025) ----------
+     Alíquota de 0% a 10%, crescente entre R$ 600 mil e R$ 1,2 milhão de renda total no ano; paga-se só o que exceder o IR já devido.
+     Simplificação: não aplica o redutor pelo imposto pago na empresa, que pode diminuir ou zerar o adicional. */
+  function minimum(total, regular, vig) {
+    const from = TAX[vig].annual.minTaxFrom;
+    if (from == null || !(total > from)) return { applies: false, total: total, rate: 0, due: 0, extra: 0 };
+    const rate = Math.min(0.10, (total / 60000 - 10) / 100), due = total * rate;
+    return { applies: true, total: total, rate: rate, due: due, extra: Math.max(0, due - regular) };
+  }
+
   /* ---------- PGBL × investimento comum no longo prazo ---------- */
   function pgblRate(years) { return years > 10 ? 0.10 : years > 8 ? 0.15 : years > 6 ? 0.20 : years > 4 ? 0.25 : years > 2 ? 0.30 : 0.35; }
   function fixedIncomeRate(years) { return years <= 1 ? 0.175 : 0.15; }
@@ -169,7 +179,7 @@ const Irpf = (function () {
     return { tau: value > 0 ? tax / value : 0, manual: false, parts: parts, value: value, tax: tax };
   }
 
-  return { TAX, REGRESSIVE, tableTax, monthly, annual, project, pgblRate, fixedIncomeRate, progressiveRate, withdrawalTax };
+  return { minimum, TAX, REGRESSIVE, tableTax, monthly, annual, project, pgblRate, fixedIncomeRate, progressiveRate, withdrawalTax };
 })();
 if (typeof module !== "undefined") module.exports = Irpf;
 /* IRPF:END */
